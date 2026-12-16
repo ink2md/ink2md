@@ -26,7 +26,7 @@ to process full pages without extracting figures.
 
 ### Optional local figure editing
 
-On the experiment branch, local figure editing uses MFLUX on Apple Silicon.
+Optional local figure editing uses MFLUX on Apple Silicon.
 Set it up separately using Python 3.12. The initial download is approximately
 4.6 GB. This setup was tested with MFLUX 0.24.0.
 
@@ -45,12 +45,13 @@ figure_edit:
   model_dir: "~/Library/Application Support/ink2md/figure-editor/model"
 ```
 
-With that config, ink2md saves and embeds both versions by default. Add
-`--edit-figures` to save and embed only the edited PNG. With the standard config,
-ink2md saves the original crop. Existing notes and their
-attachments stay in place. The editor runs offline and caches edits by the
-original crop and model. If editing fails, the PDF can be retried after fixing
-the editor setup. Review labels and arrows in edited figures.
+- **Standard config.** Save and embed the original crop.
+- **MFLUX config.** Save and embed the original crop and the edited PNG.
+- **MFLUX config with `--edit-figures`.** Save and embed only the edited PNG.
+
+The editor runs offline and caches edits by the original crop and model. Review
+labels, arrows, and any colors that carry meaning in edited figures. If editing
+fails, fix the editor setup and rerun the conversion.
 
 ```sh
 ink2md "/path/to/notebook.pdf" --config /path/to/config.yaml --edit-figures --output-dir output
@@ -58,6 +59,8 @@ ink2md "/path/to/notebook.pdf" --config /path/to/config.yaml --edit-figures --ou
 
 Use separate preview destinations when comparing modes on the same PDF. An
 already processed PDF is skipped when rerun against the same destination.
+If you already installed ink2md with pipx from your local checkout, pull the
+latest changes and run `pipx reinstall ink2md` to update the command.
 
 ## Setup
 
