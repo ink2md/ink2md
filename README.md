@@ -6,13 +6,23 @@ Each page is routed independently. On blank or ruled templates with ink annotati
 
 ## Setup
 
-Use Python 3.9 or later, pipx, and a running local Ollama service. From the project directory, install the CLI and set up your folders.
+Use Python 3.9 or later and install [Ollama](https://ollama.com/). Open Ollama so its local service is running. On a Mac with Homebrew, install pipx and add its command directory to your PATH.
+
+```sh
+brew install pipx
+pipx ensurepath
+```
+
+Open a new Terminal window. From your checkout of this repository, install the CLI, verify it is available, and download the transcription model.
 
 ```sh
 pipx install .
+ink2md --help
 ollama pull qwen3-vl:8b-instruct
 ink2md setup
 ```
+
+If `ink2md` is missing from your PATH, run `~/.local/bin/ink2md --help` to check the installation. For the current shell, run `export PATH="$HOME/.local/bin:$PATH"`.
 
 Setup asks for the existing folder where the QUADERNO PC App syncs your PDFs and
 the existing folder where you want new Markdown notes. You can run setup again
@@ -28,18 +38,21 @@ setup also builds the optional Apple Vision helper if Swift is available.
 
 ## Convert
 
+After the QUADERNO PC App finishes syncing, try a single PDF in a local preview folder.
+
 ```sh
-ink2md "/path/to/QUADERNO export.pdf"
+ink2md "/path/to/QUADERNO export.pdf" --output-dir output
 ```
 
-After the QUADERNO PC App finishes syncing, run `ink2md scan`
-to process all PDFs under the configured source folder, including subfolders. Pass
+Review the note in `output/Notes/`. Running the same command again skips the unchanged PDF.
+
+Run `ink2md scan` to process all PDFs under the configured source folder, including subfolders. Pass
 a folder after `scan` to scan a different location. On the first scan, previously unseen
 PDFs are imported in full. Subsequent scans skip unchanged PDFs and process only
 new or edited pages in changed files. Files modified in the last ten seconds are
 deferred until the next scan. The command exits when the scan finishes.
 
-The CLI writes Markdown directly to the configured destination. To test locally, run `ink2md scan --output-dir output` and review the result in `output/Notes/`. Moving or removing pages alone creates no note. An existing note and PDF copy for the exact initial version can serve as the first baseline.
+The CLI writes Markdown directly to the configured destination. Use `ink2md scan --output-dir output` to preview a full folder scan. Moving or removing pages alone creates no note. New notes record the source PDF filename, version hash, and page numbers. The PDFs stay in the synced source folder.
 
 Each update uses the notebook name as its first tag, followed by topical tags. The Markdown title combines the notebook name with a short title based on the changed pages. Filenames default to `Notebook - Update YYYY-MM-DD.md`. Pass `--title "Planning decisions"` to set the short title in both places. A collision with an existing filename adds a source hash suffix. The frontmatter includes the full source hash and uses a single distinct written date when available, falling back to the PDF's modification date. Existing notes are preserved.
 
@@ -60,4 +73,4 @@ published only after every page has passed validation.
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The PDF processor renders an immutable byte snapshot. The Ollama adapter returns one structured transcription per page. Python validates the returned fields and owns the metadata, filenames, and source link. The CLI publishes complete files with exclusive creation. Sketch reconstruction, folder watching, and handwritten command execution belong to later phases.
+The PDF processor renders an immutable byte snapshot. The Ollama adapter returns one structured transcription per page. Python validates the returned fields and owns the metadata and filenames. The CLI publishes complete files with exclusive creation. Sketch reconstruction, folder watching, and handwritten command execution belong to later phases.
