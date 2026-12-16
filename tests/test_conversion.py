@@ -69,6 +69,28 @@ class ConversionTest(unittest.TestCase):
             self.assertIsNotNone(convert_update(source, failure, provider, 72, root / "state.sqlite3",
                                                 auto=True, editor=editor, edited_only=True))
 
+    def test_reprocess_slanted_two_stroke_box_preserves_old_note(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "Slanted.pdf"
+            with pymupdf.open() as document:
+                page = document.new_page()
+                page.add_ink_annot([
+                    [(40, 30), (200, 30), (200, 120), (40, 120), (40, 30)],
+                    [(40, 180), (54, 300), (58, 360)],
+                    [(40, 180), (290, 180), (290, 360), (58, 360)],
+                ])
+                document.save(source)
+            args = (source, root / "preview", Ollama("local", 10, "transcribe", 8192),
+                    72, root / "state.sqlite3")
+            original = convert_update(*args, auto=True)
+            self.assertEqual(original.read_text().count("![Figure"), 2)
+            original.write_text("Personal edits")
+            self.assertIsNone(convert_update(*args, auto=True))
+            rebuilt = convert_update(*args, auto=True, reprocess=True)
+            self.assertEqual(rebuilt.read_text().count("![Figure"), 2)
+            self.assertEqual(original.read_text(), "Personal edits")
+
     def test_multiple_rectangle_markers_embed_figures_between_paragraphs(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

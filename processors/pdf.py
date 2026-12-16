@@ -54,7 +54,9 @@ def rectangle_marker(stroke):
     tolerance = min(12, max(4, min(box.width, box.height) * 0.12))
     if pymupdf.Point(stroke[0]).distance_to(pymupdf.Point(stroke[-1])) > 2 * tolerance:
         return None
-    if any(min(x - box.x0, box.x1 - x, y - box.y0, box.y1 - y) > tolerance for x, y in stroke):
+    # Long hand-drawn edges can lean even when the corners and endpoints meet.
+    edge_tolerance = min(22, max(tolerance, min(box.width, box.height) * 0.12))
+    if any(min(x - box.x0, box.x1 - x, y - box.y0, box.y1 - y) > edge_tolerance for x, y in stroke):
         return None
     if any(not any(corner.distance_to(pymupdf.Point(point)) <= 2 * tolerance for point in stroke)
            for corner in (box.tl, box.tr, box.bl, box.br)):

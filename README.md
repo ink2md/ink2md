@@ -97,6 +97,11 @@ When a page needs transcription, ink2md connects to Ollama. If Ollama is
 closed, ink2md starts the local server in the background and waits for it.
 If the selected model is missing, download it once with `ollama pull MODEL_NAME`.
 
+To retry figure detection on an unchanged PDF, run
+`ink2md "/path/to/notebook.pdf" --reprocess`. This rebuilds every page in
+the configured destination and preserves existing notes. Add `--output-dir output`
+for a local preview.
+
 ### 4. Scan your notebook folder
 
 ```sh

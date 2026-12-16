@@ -80,7 +80,7 @@ def figure_attachments(db, editor, edited_only, png, image_hash, attachments, no
 
 def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state: Path,
                    *, auto=False, recognizer=None, title=None, notes_dir=None,
-                   editor=None, edited_only=False):
+                   editor=None, edited_only=False, reprocess=False):
     if source.suffix.lower() != ".pdf":
         raise ValueError("The input must have a .pdf extension.")
     if edited_only and editor is None:
@@ -102,14 +102,14 @@ def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state
         fallback = datetime.fromtimestamp(modified).date()
         row = db.execute("SELECT pages FROM notebooks WHERE source = ? AND destination = ?",
                          identity).fetchone()
-        saved = json.loads(row[0]) if row else []
+        saved = json.loads(row[0]) if row and not reprocess else []
         revision = [digest, dpi, auto]
         if isinstance(saved, dict) and saved["revision"] == revision:
             return None
         previous = saved["pages"] if isinstance(saved, dict) else saved
         original = output / "Originals" / f"{stem}-{digest[:12]}.pdf"
         legacy = output / "Notes" / f"{original.stem}.md"
-        has_legacy_note = row is None and legacy.is_file() and original.is_file() and (
+        has_legacy_note = not reprocess and row is None and legacy.is_file() and original.is_file() and (
             original.read_bytes() == data
         )
         keys, numbers, pages = [], [], []
@@ -183,11 +183,14 @@ def main(argv=None) -> int:
     image_options.add_argument("--image-only", action="store_true", help="Use full-page Qwen transcription")
     image_options.add_argument("--edit-figures", action="store_true", help="Save only edited figure attachments")
     parser.add_argument("--config", type=Path, help="Run with a custom YAML config")
+    parser.add_argument("--reprocess", action="store_true", help="Rebuild all pages of one PDF, preserving existing notes")
     parser.add_argument("--title", help="Short title to use in the filename and note")
     destination = parser.add_mutually_exclusive_group()
     destination.add_argument("--output-dir", type=Path, help="Write a local test preview instead of using a vault")
     destination.add_argument("--vault", type=Path, help="Obsidian vault directory (default: Zettelkasten)")
     args = parser.parse_args(argv)
+    if args.scan is not None and args.reprocess:
+        parser.error("--reprocess requires a single PDF")
     if args.scan is not None and args.title is not None:
         parser.error("--title requires a single PDF")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -256,7 +259,7 @@ def main(argv=None) -> int:
                 continue
             note = convert_update(source, output, provider, dpi, default_state_path(),
                                   auto=auto, recognizer=recognizer, title=title, notes_dir=notes_dir,
-                                  editor=editor, edited_only=args.edit_figures)
+                                  editor=editor, edited_only=args.edit_figures, reprocess=args.reprocess)
             if note:
                 print(note, flush=True)
                 wrote_note = True
