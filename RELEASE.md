@@ -1,0 +1,34 @@
+# Beta release checklist
+
+Prepare the first beta from a reviewed commit. The Python package version
+is `0.1.0b1`. The proposed Git tag is `v0.1.0-beta.1`.
+
+## Before changing visibility
+
+- Verify the AGPL-3.0-only notice and license in the package. Review rights
+  to existing contributions and retain CLA acceptance records for new ones.
+  Verify distribution terms for PyMuPDF and PyYAML. Keep model weights
+  outside the distribution.
+- Before a proprietary release, obtain appropriate commercial rights for
+  PyMuPDF or replace it. Audit all other dependencies, model licenses and
+  contribution rights separately. Review the CLA with counsel.
+- Review all reachable Git history for private material, contributor email
+  addresses and secrets. Check branches, tags, issues, workflow logs and
+  artifacts separately. Ignore rules only affect untracked files.
+- Confirm the maintainer's security contact and enable private vulnerability
+  reporting when available.
+- Check the README from a fresh checkout. Verify both macOS CI jobs.
+- Run the synthetic sample in a new destination. Verify the two original
+  images, the optional edited versions and a second unchanged run.
+- Inspect the wheel contents and metadata. Verify CLI startup, bundled
+  resources and tests from outside the checkout.
+- Obtain explicit approval before changing repository visibility, tagging,
+  publishing packages or creating a GitHub release.
+
+## Draft release notes
+
+The first beta converts exported handwriting PDFs to Markdown on macOS.
+It supports local Ollama transcription, optional Apple Vision, incremental
+scans, boxed figures and optional FLUX.2 editing. Review extracted text and
+edited drawings. Flattened PDFs can lose pen markers, and changing a model
+or editor does not automatically reprocess unchanged pages.

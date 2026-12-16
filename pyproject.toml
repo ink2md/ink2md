@@ -1,14 +1,26 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "ink2md"
-version = "0.1.0"
+version = "0.1.0b1"
 description = "Convert synced QUADERNO PDFs to Markdown with local Ollama."
 readme = "README.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 requires-python = ">=3.9"
 dynamic = ["dependencies"]
+
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Operating System :: MacOS :: MacOS X",
+    "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Repository = "https://github.com/ink2md/ink2md"
+Issues = "https://github.com/ink2md/ink2md/issues"
 
 [project.scripts]
 ink2md = "ink2md.cli:main"

@@ -6,8 +6,39 @@ own distraction-free e-paper notebook if it exports a PDF that shows your
 handwriting. Export or sync the PDF to a folder on your Mac and point ink2md
 at that folder. [reMarkable PDF export guide](https://support.remarkable.com/articles/Knowledge/Desktop-app)
 
-<!-- Replace this placeholder with a screenshot of a notebook PDF beside the generated Obsidian note. -->
-> **Image placeholder:** Handwritten PDF and the resulting Markdown note side by side.
+**Beta for macOS.** Start with a preview and compare the result with your PDF.
+Figure editing is experimental and requires Apple Silicon. The core workflow
+needs Python, Ollama and enough memory and disk space for your chosen local
+vision model. No Obsidian plugin is required.
+
+[Try the sample](#try-the-sample) · [Privacy and security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+
+## Try the sample
+
+After [installing ink2md](#get-started), run these commands from the checkout.
+The script creates a synthetic PDF with two boxed drawings and refuses to
+overwrite an existing sample. The preview stays outside your vault.
+
+```sh
+"$(pipx environment --value PIPX_LOCAL_VENVS)/ink2md/bin/python" examples/sample.py
+ink2md "output/Field notes.pdf" --output-dir output/sample-preview
+```
+
+If you installed with `./install.sh`, run the script with
+`.venv/bin/python` and use `.venv/bin/ink2md` for the preview.
+Open the Markdown in `output/sample-preview/Notes/`. Check that the steep
+roof appears first and the shallow roof second. See the [sample PDF
+rendering](examples/sample.png) and the [figure comparison](#optional-local-figure-editing).
+
+### Example result
+
+The local Qwen run produced the following page text. This excerpt shows
+the two original crops side by side for comparison. Configuring FLUX
+also adds an edited copy after each original by default.
+
+| Synthetic input | Rendered note excerpt |
+| --- | --- |
+| <img src="examples/sample.png" width="440" alt="Field notes PDF with two boxed roofs"> | **Page 1** <br> Compare the two roof shapes. <br> <img src="examples/crop.png" width="136" alt="Steep roof"> <img src="examples/shallow.png" width="136" alt="Shallow roof"> |
 
 ## What runs on your Mac
 
@@ -37,9 +68,11 @@ brew install pipx
 pipx ensurepath
 ```
 
-Open a new Terminal window. From your checkout of this repository, run:
+Open a new Terminal window. Clone the repository and install from the checkout. Skip the first two commands if you are already in the project directory.
 
 ```sh
+git clone https://github.com/ink2md/ink2md.git
+cd ink2md
 pipx install .
 ink2md --help
 ollama pull qwen3-vl:8b-instruct
@@ -126,8 +159,7 @@ side works if it reconnects to the adjacent sides. Leave space between the
 border and the drawing, including any labels. Keep surrounding paragraphs
 outside the box. You can mark multiple figures on one page.
 
-<!-- Replace this placeholder with a notebook page showing how you mark one or more figures. -->
-> **Image placeholder:** A notebook page with rectangles around the figures to keep.
+![Synthetic PDF with two house sketches, each inside a separate green ink rectangle](examples/sample.png)
 
 Markers work on blank, ruled, grid, and dotted backgrounds when the PDF
 export keeps pen strokes as PDF ink annotations. ink2md reads down the page
@@ -150,9 +182,10 @@ image with the original when labels, arrows, or colors carry meaning.
 
 | Original crop | Edited with local FLUX |
 | --- | --- |
-| *Image placeholder for the original drawing.* | *Image placeholder for the edited drawing.* |
+| ![Steep roof on ruled paper](examples/crop.png) | ![FLUX.2 Klein output for the steep roof](examples/edited.png) |
 
-<!-- Replace the table placeholders with two images from the same figure. -->
+This comparison uses the first crop from the synthetic example with the
+4-bit FLUX.2 Klein 4B checkpoint. Results vary with the model and settings.
 
 ### Install the editor
 
@@ -217,6 +250,20 @@ Once set up, you run only `ink2md`. It starts MFLUX when it has a figure to
 edit and caches completed edits so it can reuse them. If editing fails, check
 the editor and model paths, then rerun the conversion.
 
+### Retry an existing note with FLUX
+
+After saving the editor in setup, use this command to make a separate
+edited-only note for a PDF you already imported.
+
+```sh
+ink2md "/path/to/notebook.pdf" --edit-figures --reprocess --title "FLUX preview"
+```
+
+If the CLI asks you to configure editing, check that you saved the editor
+in setup or passed a YAML file containing `figure_edit`. Keep your editor
+and model outside disposable preview folders. Reprocessing can reuse cached
+transcriptions and figure edits.
+
 ## Notes, files, and settings
 
 - **Notes.** Each update note has the notebook name as its first tag, followed
@@ -241,9 +288,31 @@ the editor and model paths, then rerun the conversion.
 To update a pipx installation made from a local checkout, pull the latest
 changes in that checkout and run `pipx reinstall ink2md`.
 
+## Privacy
+
+The local cache contains transcriptions and edited figures even for
+previews. Your vault or PDF sync service may copy files to other devices.
+Read [Security and privacy](SECURITY.md) before processing sensitive notes.
+
 ## Development
 
 ```sh
 ./install.sh
 .venv/bin/python -m unittest discover -s tests -v
 ```
+
+## License
+
+The community edition is licensed under the [GNU Affero General Public
+License version 3 only](LICENSE) (AGPL-3.0-only). It comes without warranty.
+Commercial use is permitted under the license. The project owner may also
+offer separate proprietary editions where they hold the necessary rights.
+Existing community releases remain available under their original terms.
+
+External contributors retain copyright and grant additional licensing
+rights under the [contributor agreement](CLA.md). See
+[Contributing](CONTRIBUTING.md) before submitting work.
+
+Dependencies and models have their own terms. [PyMuPDF](https://pymupdf.readthedocs.io/en/latest/about.html)
+offers AGPL and commercial licensing. The contributor agreement does not
+relicense PyMuPDF or any other third-party software or model.

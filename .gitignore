@@ -4,3 +4,24 @@ output/
 build/
 dist/
 *.egg-info/
+
+# Local notebooks, conversion data and model checkpoints
+*.pdf
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.db
+*.safetensors
+*.gguf
+*.bin
+Notes/
+Attachments/
+Originals/
+locations.json
+figure-edit.yaml
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.DS_Store
