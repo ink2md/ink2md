@@ -14,7 +14,7 @@ at that folder. [reMarkable PDF export guide](https://support.remarkable.com/art
 | Component | What it does |
 | --- | --- |
 | **ink2md** | Finds new and changed PDF pages, turns them into images, and writes Markdown notes and figure attachments. |
-| **Ollama** | Runs the local model that ink2md calls for transcription. Open Ollama before converting a PDF. |
+| **Ollama** | Runs the local model that ink2md calls for transcription. ink2md starts the server in the background when a page needs inference and reuses it on later runs. |
 | **Qwen3-VL** | The default model running in Ollama. It reads the page image and returns Markdown, a short title, topical tags, and a date if one is written. |
 | **Apple Vision** (optional) | Can read handwriting on suitable pages first. Qwen then formats that text and ink2md checks that the original words survived formatting. |
 | **MFLUX + FLUX.2 Klein** (optional) | MFLUX runs a separate image-editing model. It takes a cropped figure and returns an edited PNG, for example with cleaner lines and a plain background. |
@@ -27,8 +27,9 @@ are downloaded, both transcription and figure editing run locally.
 
 ### 1. Install the CLI and the transcription model
 
-Use Python 3.9 or later and install [Ollama](https://ollama.com/). Open the
-Ollama app so ink2md can reach it. If you have Homebrew, install pipx and make
+Use Python 3.9 or later and install [Ollama](https://ollama.com/). Open Ollama
+for the initial model download below. After that, ink2md can start the server
+directly. If you have Homebrew, install pipx and make
 its commands available in Terminal:
 
 ```sh
@@ -48,7 +49,7 @@ If Terminal says `ink2md: command not found`, try `~/.local/bin/ink2md --help`.
 If that works, run `export PATH="$HOME/.local/bin:$PATH"` to make the shorter
 command available in the current window.
 
-### 2. Choose your folders
+### 2. Choose your folders and models
 
 ```sh
 ink2md setup
@@ -61,11 +62,24 @@ regular folder. Setup suggests `~/Quaderno Notes` and the iCloud
 On macOS, setup also builds the optional Apple Vision helper if Swift is
 available.
 
-You can rerun setup at any time or pass both paths directly:
+Setup also asks for a local Ollama vision model. Press Enter to keep the
+suggested model, which is `qwen3-vl:8b-instruct` on a fresh setup, or enter
+another model name you have downloaded with Ollama. With Ollama running,
+`ollama list` shows the names installed on your Mac.
+
+The final prompt is for optional FLUX figure editing. Press Enter to skip
+it on a fresh setup or to keep an existing editor. Choose `configure` after
+installing MFLUX and downloading a checkpoint.
+
+You can rerun setup at any time or pass both paths and the model directly:
 
 ```sh
-ink2md setup --source "/path/to/synced PDFs" --destination "/path/to/Obsidian vault"
+ink2md setup --source "/path/to/synced PDFs" --destination "/path/to/Obsidian vault" --model qwen3-vl:8b-instruct
 ```
+
+To change only the saved model, supply its name with `ink2md setup --model`.
+If you pass a custom YAML file with `--config`, ink2md uses the model named
+in that file for the run.
 
 ### 3. Preview one PDF
 
@@ -78,6 +92,10 @@ ink2md "/path/to/notebook export.pdf" --output-dir output
 Open the Markdown in `output/Notes/`. Any figures included in the note are
 under `output/Attachments/ink2md/`. Running the same command again with the
 same unchanged PDF skips the conversion.
+
+When a page needs transcription, ink2md connects to Ollama. If Ollama is
+closed, ink2md starts the local server in the background and waits for it.
+If the selected model is missing, download it once with `ollama pull MODEL_NAME`.
 
 ### 4. Scan your notebook folder
 
@@ -143,33 +161,52 @@ python3.12 -m venv "$editor_dir/venv"
 "$editor_dir/venv/bin/hf" download mlx-community/flux2-klein-4b-4bit --local-dir "$editor_dir/model"
 ```
 
-Copy [the default config](ink2md/config.yaml) to a file such as
-`figure-edit.yaml`. Add this block to the copy and keep its existing Ollama
-settings:
+Run `ink2md setup` again and choose `configure` at the figure-editing prompt.
+Accept the suggested paths if you followed the installation above. Choose the
+base model that matches the downloaded checkpoint. The suggested
+`flux2-klein-4b` matches the 4-bit checkpoint above. The setup prompt lists
+other FLUX.2 Klein variants you can select. You can also set all three values
+directly:
+
+```sh
+ink2md setup --figure-editor "$editor_dir/venv/bin/mflux-generate-flux2-edit" \
+  --figure-model-dir "$editor_dir/model" --figure-base-model flux2-klein-4b
+```
+
+Use `ink2md setup --no-figure-edit` to disable the saved editor. For a one-off
+configuration, copy [the default config](ink2md/config.yaml) to a file such as
+`figure-edit.yaml` and add this block. An explicitly supplied YAML file takes
+precedence over saved model and editor choices.
 
 ```yaml
 figure_edit:
   executable: "~/Library/Application Support/ink2md/figure-editor/venv/bin/mflux-generate-flux2-edit"
   model_dir: "~/Library/Application Support/ink2md/figure-editor/model"
+  base_model: flux2-klein-4b
 ```
 
 ### Choose which attachments to save
 
 | How you run ink2md | Saved and embedded in the note |
 | --- | --- |
-| Standard config | Original crop |
-| MFLUX config | Original crop and edited PNG |
-| MFLUX config with `--edit-figures` | Edited PNG only |
+| No figure editor configured | Original crop |
+| Figure editor configured | Original crop and edited PNG |
+| Figure editor configured with `--edit-figures` | Edited PNG only |
 
 To preview both versions:
 
 ```sh
-ink2md "/path/to/notebook.pdf" --config figure-edit.yaml --output-dir output/figure-comparison
+ink2md "/path/to/notebook.pdf" --output-dir output/figure-comparison
 ```
 
-Add `--edit-figures` for the edited-only mode. Use a fresh preview directory
-when comparing modes on the same PDF. An unchanged PDF is skipped if it has
-already been processed for that destination.
+To preview only the edited PNGs after configuring an editor in setup:
+
+```sh
+ink2md "/path/to/notebook.pdf" --edit-figures --output-dir output/edited-figures
+```
+
+Use separate preview directories when comparing modes on the same PDF. An
+unchanged PDF is skipped if it has already been processed for that destination.
 
 Once set up, you run only `ink2md`. It starts MFLUX when it has a figure to
 edit and caches completed edits so it can reuse them. If editing fails, check

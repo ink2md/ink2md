@@ -1,3 +1,4 @@
+import errno
 from io import BytesIO
 import json
 import os
@@ -6,12 +7,13 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from urllib.error import URLError
 
 import pymupdf
 import yaml
 
 from ink2md.cli import convert_update, main
-from ink2md.settings import locations, setup
+from ink2md.settings import load_settings, setup
 from processors.handwriting import Ollama
 from processors.markdown import validate_page
 
@@ -149,15 +151,60 @@ class ConversionTest(unittest.TestCase):
             with patch("ink2md.settings.app_directory", return_value=root / "settings"), \
                     patch("ink2md.settings.shutil.which", return_value=None):
                 self.assertEqual(setup(["--source", str(source), "--destination", str(destination)]), 0)
-                self.assertEqual(locations(), (source.resolve(), destination.resolve(), True))
-                with patch("ink2md.cli.convert_update") as convert:
+                self.assertEqual(setup(["--model", "llava:7b"]), 0)
+                self.assertEqual(load_settings(), (source.resolve(), destination.resolve(), True, "llava:7b", None))
+                with patch("ink2md.cli.convert_update") as convert, patch("ink2md.cli.Ollama") as provider:
                     pdf = source / "Notebook.pdf"
                     pdf.touch()
                     os.utime(pdf, (100, 100))
                     convert.return_value = None
                     self.assertEqual(main(["scan"]), 0)
+                    self.assertEqual(provider.call_args.args[0], "llava:7b")
                     self.assertEqual(convert.call_args.args[0], pdf.resolve())
                     self.assertEqual(convert.call_args.kwargs["notes_dir"], destination.resolve())
+                    config = root / "custom.yaml"
+                    config.write_text("provider: ollama\nmodel: qwen3-vl:8b-instruct\ndpi: 72\ntimeout_seconds: 10\n")
+                    self.assertEqual(main(["scan", "--config", str(config)]), 0)
+                    self.assertEqual(provider.call_args.args[0], "qwen3-vl:8b-instruct")
+
+    def test_interactive_setup_accepts_custom_model_with_existing_folders(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            settings = root / "locations.json"
+            settings.write_text(json.dumps({"source": str(root), "destination": str(root)}))
+            with patch("ink2md.settings.app_directory", return_value=root), \
+                    patch("ink2md.settings.shutil.which", return_value=None), \
+                    patch("builtins.input", side_effect=["", "", "llava:7b", ""]):
+                self.assertEqual(load_settings(), (root, root, True, None, None))
+                self.assertEqual(setup([]), 0)
+                self.assertEqual(load_settings(), (root, root, True, "llava:7b", None))
+
+    def test_setup_selects_local_flux_checkpoint_for_scan(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            executable = root / "mflux-generate-flux2-edit"
+            executable.touch(mode=0o700)
+            model = root / "weights"
+            model.mkdir()
+            (model / "model.safetensors").touch()
+            settings = root / "locations.json"
+            settings.write_text(json.dumps({"source": str(root), "destination": str(root)}))
+            pdf = root / "Notebook.pdf"
+            pdf.touch()
+            os.utime(pdf, (100, 100))
+            answers = ["", "", "", "configure", str(executable), str(model), "flux2-klein-9b"]
+            with patch("ink2md.settings.app_directory", return_value=root), \
+                    patch("ink2md.settings.shutil.which", return_value=None), \
+                    patch("builtins.input", side_effect=answers), patch("ink2md.cli.convert_update") as convert:
+                self.assertEqual(setup([]), 0)
+                convert.return_value = None
+                self.assertEqual(main(["scan", "--edit-figures"]), 0)
+                editor = convert.call_args.kwargs["editor"]
+                self.assertEqual((editor.executable, editor.model, editor.base_model),
+                                 (executable, model, "flux2-klein-9b"))
+                self.assertTrue(convert.call_args.kwargs["edited_only"])
+                self.assertEqual(setup(["--no-figure-edit"]), 0)
+                self.assertIsNone(load_settings()[-1])
 
     def test_scan_processes_new_and_updated_pdfs(self):
         with TemporaryDirectory() as directory:
@@ -298,9 +345,30 @@ class ConversionTest(unittest.TestCase):
             json.dumps({"message": {"content": chunk}}).encode() + b"\n"
             for chunk in chunks
         ))
-        with patch.object(provider.client, "open", return_value=response) as send:
+        version = BytesIO(b'{"version":"0.1.0"}')
+        with patch.object(provider.client, "open", side_effect=[version, response]) as send, \
+                patch("processors.handwriting.subprocess.Popen") as start:
             self.assertEqual(provider.transcribe(b"image"), PAGE)
+        start.assert_not_called()
+        self.assertTrue(send.call_args_list[0].args[0].endswith("/api/version"))
         request = json.loads(send.call_args.args[0].data)
         self.assertTrue(request["stream"])
         self.assertEqual(request["options"]["num_ctx"], 8192)
         self.assertEqual(request["messages"][1]["images"], ["aW1hZ2U="])
+
+    def test_starts_ollama_only_when_first_transcription_needs_it(self):
+        response = json.dumps({"message": {"content": json.dumps(PAGE)}}).encode() + b"\n"
+        refusal = URLError(ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused"))
+        with patch("processors.handwriting.which", return_value="/tools/ollama"), \
+                patch("processors.handwriting.subprocess.Popen") as start:
+            provider = Ollama("local", 10, "Transcribe", 8192)
+            start.assert_not_called()
+            with patch.object(provider.client, "open", side_effect=[
+                refusal, BytesIO(b'{"version":"0.1.0"}'), BytesIO(response), BytesIO(response),
+            ]):
+                self.assertEqual(provider.transcribe(b"first"), PAGE)
+                self.assertEqual(provider.transcribe(b"second"), PAGE)
+        start.assert_called_once()
+        self.assertEqual(start.call_args.args[0], ["/tools/ollama", "serve"])
+        self.assertEqual(start.call_args.kwargs["env"]["OLLAMA_HOST"], "127.0.0.1:11434")
+        self.assertTrue(start.call_args.kwargs["start_new_session"])

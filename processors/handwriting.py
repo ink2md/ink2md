@@ -1,9 +1,26 @@
 import base64
+import errno
 import json
+import logging
+import os
+from pathlib import Path
+from shutil import which
 from socket import timeout as SocketTimeout
+import subprocess
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+
+ADDRESS = "127.0.0.1:11434"
+BASE_URL = f"http://{ADDRESS}"
+APP_CLI = Path("/Applications/Ollama.app/Contents/Resources/ollama")
+LOG = logging.getLogger(__name__)
+
+
+def validate_model(model: str) -> None:
+    if not model or any(character.isspace() for character in model) or "cloud" in model.lower() or "/" in model:
+        raise ValueError("Use an installed local Ollama model, such as qwen3-vl:8b-instruct.")
 
 
 class NoRedirects(HTTPRedirectHandler):
@@ -13,13 +30,54 @@ class NoRedirects(HTTPRedirectHandler):
 
 class Ollama:
     def __init__(self, model: str, timeout: int, prompt: str, context_tokens: int):
-        if not model or "cloud" in model.lower() or "/" in model:
-            raise ValueError("Use an installed local Ollama model, such as qwen3-vl:8b-instruct.")
+        validate_model(model)
         self.model = model
         self.timeout = timeout
         self.prompt = prompt
         self.context_tokens = context_tokens
         self.client = build_opener(ProxyHandler({}), NoRedirects())
+        self.ready = False
+
+    def _server_ready(self) -> bool:
+        try:
+            with self.client.open(f"{BASE_URL}/api/version", timeout=1) as response:
+                version = json.load(response)
+            if isinstance(version, dict) and isinstance(version.get("version"), str):
+                return True
+        except URLError as error:
+            if getattr(error.reason, "errno", None) == errno.ECONNREFUSED:
+                return False
+            raise ValueError(f"Cannot reach the local Ollama server at {ADDRESS}.") from error
+        except (OSError, ValueError) as error:
+            raise ValueError(f"Cannot verify the local Ollama server at {ADDRESS}.") from error
+        raise ValueError(f"The service at {ADDRESS} did not return an Ollama version.")
+
+    def _ensure_server(self) -> None:
+        if self.ready:
+            return
+        if not self._server_ready():
+            executable = which("ollama")
+            if not executable and os.access(APP_CLI, os.X_OK):
+                executable = str(APP_CLI)
+            if not executable:
+                raise ValueError("Install Ollama to start the local transcription server.")
+            LOG.info(json.dumps({"event": "starting_ollama"}))
+            process = subprocess.Popen(
+                [executable, "serve"], env=dict(os.environ, OLLAMA_HOST=ADDRESS),
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            deadline = time.monotonic() + 15
+            try:
+                while not self._server_ready():
+                    if time.monotonic() >= deadline:
+                        raise ValueError(f"Ollama did not start at {ADDRESS} within 15 seconds.")
+                    time.sleep(0.25)
+            except BaseException:
+                if process.poll() is None:
+                    process.terminate()
+                raise
+        self.ready = True
 
     def transcribe(self, png: bytes) -> dict:
         return self._request(self.prompt, {
@@ -39,7 +97,7 @@ class Ollama:
 
     def _request(self, prompt: str, message: dict) -> dict:
         request = Request(
-            "http://127.0.0.1:11434/api/chat",
+            f"{BASE_URL}/api/chat",
             headers={"Content-Type": "application/json"},
             data=json.dumps({
                 "model": self.model,
@@ -67,6 +125,7 @@ class Ollama:
             }).encode(),
         )
         for attempt in range(3):
+            self._ensure_server()
             try:
                 with self.client.open(request, timeout=self.timeout) as response:
                     chunks = []
@@ -88,6 +147,8 @@ class Ollama:
                 if error.code not in {408, 429, 500, 502, 503, 504} or attempt == 2:
                     raise ValueError(f"Ollama returned HTTP {error.code}.") from error
             except (URLError, TimeoutError, SocketTimeout) as error:
+                if isinstance(error, URLError) and getattr(error.reason, "errno", None) == errno.ECONNREFUSED:
+                    self.ready = False
                 if attempt == 2:
                     raise ValueError("Local Ollama is unreachable or timed out on port 11434.") from error
             except (KeyError, TypeError, AttributeError, json.JSONDecodeError) as error:

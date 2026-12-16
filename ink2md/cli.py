@@ -21,7 +21,7 @@ from processors.markdown import assemble_page, build_note, validate_page
 from processors.pdf import read_pdf, render_updates
 from processors.routing import AppleVision, transcribe_page
 from processors.state import changed_pages, fingerprint, initialize
-from ink2md.settings import app_directory, locations, setup
+from ink2md.settings import app_directory, load_settings, setup
 
 
 ROOT = Path(__file__).resolve().parent
@@ -182,7 +182,7 @@ def main(argv=None) -> int:
     image_options = parser.add_mutually_exclusive_group()
     image_options.add_argument("--image-only", action="store_true", help="Use full-page Qwen transcription")
     image_options.add_argument("--edit-figures", action="store_true", help="Save only edited figure attachments")
-    parser.add_argument("--config", type=Path, default=ROOT / "config.yaml")
+    parser.add_argument("--config", type=Path, help="Run with a custom YAML config")
     parser.add_argument("--title", help="Short title to use in the filename and note")
     destination = parser.add_mutually_exclusive_group()
     destination.add_argument("--output-dir", type=Path, help="Write a local test preview instead of using a vault")
@@ -194,11 +194,14 @@ def main(argv=None) -> int:
     conversion_errors = (OSError, ValueError, RuntimeError, sqlite3.Error, yaml.YAMLError,
                          pymupdf.FileDataError)
     try:
-        source_folder, destination_folder, configured = locations()
-        config = yaml.safe_load(args.config.expanduser().read_text(encoding="utf-8"))
+        source_folder, destination_folder, configured, saved_model, saved_figure = load_settings()
+        config_path = (args.config or ROOT / "config.yaml").expanduser()
+        config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
         if not isinstance(config, dict) or config.get("provider") != "ollama":
             raise ValueError("Set provider to ollama in the configuration.")
         dpi, timeout, model = (config.get(key) for key in ("dpi", "timeout_seconds", "model"))
+        if args.config is None and saved_model is not None:
+            model = saved_model
         if type(dpi) is not int or not 72 <= dpi <= 400:
             raise ValueError("dpi must be an integer between 72 and 400.")
         if type(timeout) is not int or timeout <= 0 or not isinstance(model, str):
@@ -224,18 +227,11 @@ def main(argv=None) -> int:
             helper = Path(sys.prefix) / "quaderno-vision"
         auto = not args.image_only
         editor = None
-        if auto and "figure_edit" in config:
-            figure_config = config["figure_edit"]
-            if not isinstance(figure_config, dict) or any(
-                not isinstance(figure_config.get(key), str) or not figure_config[key].strip()
-                for key in ("executable", "model_dir")
-            ):
-                raise ValueError("Set figure_edit.executable and figure_edit.model_dir in the configuration.")
-            config_dir = args.config.expanduser().resolve().parent
-            editor = FigureEditor(*(config_dir / Path(figure_config[key]).expanduser()
-                                    for key in ("executable", "model_dir")))
+        figure_config = config.get("figure_edit") if args.config is not None else saved_figure
+        if auto and figure_config is not None:
+            editor = FigureEditor.from_config(figure_config, config_path.resolve().parent)
         if args.edit_figures and editor is None:
-            raise ValueError("Configure figure_edit in your YAML file before using --edit-figures.")
+            raise ValueError("Configure figure editing in ink2md setup or in your YAML file before using --edit-figures.")
         recognizer = AppleVision(helper) if auto and os.access(helper, os.X_OK) else None
         title = " ".join(args.title.split()) if args.title else None
         if args.scan is None:
