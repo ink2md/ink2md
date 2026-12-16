@@ -1,6 +1,8 @@
 # ink2md
 
-ink2md is a macOS CLI that converts new and edited pages in synced QUADERNO PDFs to Obsidian-ready Markdown. It renders color pages with PDF annotations at 250 DPI and processes them locally with Ollama. Each update note records the source PDF filename, version hash, and page numbers.
+ink2md is a macOS CLI that turns handwritten PDF exports into Obsidian-ready Markdown using local Ollama. I use a QUADERNO, and you can use ink2md with your own distraction-free e-paper notebook if it can export a PDF that shows your handwriting. Export or sync the PDF to a folder on your Mac and point ink2md at that folder. For example, reMarkable supports PDF export through its desktop app. [reMarkable PDF export guide](https://support.remarkable.com/articles/Knowledge/Desktop-app)
+
+ink2md renders pages in color at 250 DPI by default, including visible PDF annotations. Each update note records the source PDF filename, version hash, and page numbers.
 
 Each page is routed independently. On blank or ruled templates with ink annotations, the CLI crops around the ink at the configured resolution. Single-color ink can use Apple Vision when its text boxes cover the pen strokes and recognition confidence is high. Ollama then formats the recognized text, and the CLI checks that its words survived formatting. Pages with uncovered ink, multiple colors, or unavailable OCR go to Qwen as images. Other page backgrounds keep the full image. Route decisions appear in the JSON logs. Use `--image-only` for full-page Qwen on every page.
 
@@ -24,7 +26,7 @@ ink2md setup
 
 If `ink2md` is missing from your PATH, run `~/.local/bin/ink2md --help` to check the installation. For the current shell, run `export PATH="$HOME/.local/bin:$PATH"`.
 
-Setup asks for the existing folder where the QUADERNO PC App syncs your PDFs and
+Setup asks for the existing folder where you export or sync your PDFs and
 your own Obsidian vault or another existing Markdown folder. You can run setup again
 to change either path, or supply both paths directly.
 
@@ -39,10 +41,10 @@ setup also builds the optional Apple Vision helper if Swift is available.
 
 ## Convert
 
-After the QUADERNO PC App finishes syncing, try a single PDF in a local preview folder.
+After your PDF finishes exporting or syncing, try a single PDF in a local preview folder.
 
 ```sh
-ink2md "/path/to/QUADERNO export.pdf" --output-dir output
+ink2md "/path/to/notebook export.pdf" --output-dir output
 ```
 
 Review the note in `output/Notes/`. Running the same command again skips the unchanged PDF.
