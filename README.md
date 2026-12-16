@@ -1,34 +1,140 @@
 # ink2md
 
-ink2md is a macOS CLI that turns handwritten PDF exports into Obsidian-ready Markdown using local Ollama. I use a QUADERNO, and you can use ink2md with your own distraction-free e-paper notebook if it can export a PDF that shows your handwriting. Export or sync the PDF to a folder on your Mac and point ink2md at that folder. For example, reMarkable supports PDF export through its desktop app. [reMarkable PDF export guide](https://support.remarkable.com/articles/Knowledge/Desktop-app)
+ink2md is a macOS command-line tool that turns handwritten notebook PDFs into
+Markdown notes you can open in Obsidian. I use a QUADERNO, but you can use your
+own distraction-free e-paper notebook if it exports a PDF that shows your
+handwriting. Export or sync the PDF to a folder on your Mac and point ink2md
+at that folder. [reMarkable PDF export guide](https://support.remarkable.com/articles/Knowledge/Desktop-app)
 
-ink2md renders pages in color at 250 DPI by default, including visible PDF annotations. Each update note records the source PDF filename, version hash, and page numbers.
+<!-- Replace this placeholder with a screenshot of a notebook PDF beside the generated Obsidian note. -->
+> **Image placeholder:** Handwritten PDF and the resulting Markdown note side by side.
 
-Each page is routed independently. On blank or ruled templates with ink annotations, the CLI crops around the ink at the configured resolution. Single-color ink can use Apple Vision when its text boxes cover the pen strokes and recognition confidence is high. Ollama then formats the recognized text, and the CLI checks that its words survived formatting. Pages with uncovered ink, multiple colors, or unavailable OCR go to Qwen as images. Other page backgrounds keep the full image. Route decisions appear in the JSON logs. Use `--image-only` for full-page Qwen on every page.
+## What runs on your Mac
 
-## Mark figures
+| Component | What it does |
+| --- | --- |
+| **ink2md** | Finds new and changed PDF pages, turns them into images, and writes Markdown notes and figure attachments. |
+| **Ollama** | Runs the local model that ink2md calls for transcription. Open Ollama before converting a PDF. |
+| **Qwen3-VL** | The default model running in Ollama. It reads the page image and returns Markdown, a short title, topical tags, and a date if one is written. |
+| **Apple Vision** (optional) | Can read handwriting on suitable pages first. Qwen then formats that text and ink2md checks that the original words survived formatting. |
+| **MFLUX + FLUX.2 Klein** (optional) | MFLUX runs a separate image-editing model. It takes a cropped figure and returns an edited PNG, for example with cleaner lines and a plain background. |
 
-Draw one closed rectangle around each figure you want to embed. Use one
+You only need Ollama and its transcription model to get started. MFLUX is
+for people who want an edited version of their drawings. Once the model files
+are downloaded, both transcription and figure editing run locally.
+
+## Get started
+
+### 1. Install the CLI and the transcription model
+
+Use Python 3.9 or later and install [Ollama](https://ollama.com/). Open the
+Ollama app so ink2md can reach it. If you have Homebrew, install pipx and make
+its commands available in Terminal:
+
+```sh
+brew install pipx
+pipx ensurepath
+```
+
+Open a new Terminal window. From your checkout of this repository, run:
+
+```sh
+pipx install .
+ink2md --help
+ollama pull qwen3-vl:8b-instruct
+```
+
+If Terminal says `ink2md: command not found`, try `~/.local/bin/ink2md --help`.
+If that works, run `export PATH="$HOME/.local/bin:$PATH"` to make the shorter
+command available in the current window.
+
+### 2. Choose your folders
+
+```sh
+ink2md setup
+```
+
+Choose the existing folder where your PDFs land and the existing folder where
+you want Markdown notes. The destination can be your Obsidian vault or a
+regular folder. Setup suggests `~/Quaderno Notes` and the iCloud
+`Zettelkasten` vault. Enter your own paths if your folders are elsewhere.
+On macOS, setup also builds the optional Apple Vision helper if Swift is
+available.
+
+You can rerun setup at any time or pass both paths directly:
+
+```sh
+ink2md setup --source "/path/to/synced PDFs" --destination "/path/to/Obsidian vault"
+```
+
+### 3. Preview one PDF
+
+Wait for the PDF to finish exporting or syncing, then run:
+
+```sh
+ink2md "/path/to/notebook export.pdf" --output-dir output
+```
+
+Open the Markdown in `output/Notes/`. Any figures included in the note are
+under `output/Attachments/ink2md/`. Running the same command again with the
+same unchanged PDF skips the conversion.
+
+### 4. Scan your notebook folder
+
+```sh
+ink2md scan
+```
+
+This processes PDFs in your configured source folder and its subfolders, then
+writes notes to the configured destination. Run it after your notebook app
+finishes syncing. The first scan imports all pages from previously unseen
+PDFs. Later scans skip identical PDFs and transcribe only new or changed
+pages. Moving or removing pages alone creates no note. A PDF modified in the
+last ten seconds waits for the next scan.
+
+To scan another folder, use `ink2md scan "/path/to/folder"`. To preview a full
+scan first, use `ink2md scan --output-dir output`.
+
+## Include drawings and diagrams
+
+Draw **one closed rectangle per figure** you want to embed. Use one
 continuous stroke or up to four strokes that meet at the corners. A redrawn
-side works if it reconnects to the adjacent sides. Leave a small gap between
-the border and the drawing, including any labels. Keep surrounding paragraphs
-outside the box.
+side works if it reconnects to the adjacent sides. Leave space between the
+border and the drawing, including any labels. Keep surrounding paragraphs
+outside the box. You can mark multiple figures on one page.
 
-The markers work on blank, ruled, grid, and dotted paper when the export
-preserves the pen strokes as PDF ink annotations. ink2md keeps paragraphs and
-figures in top-to-bottom order and places figures on the same row left to right.
+<!-- Replace this placeholder with a notebook page showing how you mark one or more figures. -->
+> **Image placeholder:** A notebook page with rectangles around the figures to keep.
 
-ink2md saves each figure as a PNG in `Attachments/ink2md/` and embeds it in
-the note. Preview attachments stay in the preview directory. It can also detect
-a clearly separated, unmarked image or drawing below a paragraph. For a fully
-flattened export, this pen-marker convention is unavailable. Use `--image-only`
-to process full pages without extracting figures.
+Markers work on blank, ruled, grid, and dotted backgrounds when the PDF
+export keeps pen strokes as PDF ink annotations. ink2md reads down the page
+and places figures on the same row left to right. It can also pick up some
+clearly separated, unmarked figures below a paragraph. A fully flattened PDF
+can still be transcribed, but ink2md cannot read its rectangle markers as pen
+strokes.
 
-### Optional local figure editing
+ink2md saves each figure as a PNG in `Attachments/ink2md/` and embeds it
+in the Markdown. With the standard setup, the attachment is a crop from the
+original page. Use `--image-only` to send full pages to Qwen without extracting
+figures.
 
-Optional local figure editing uses MFLUX on Apple Silicon.
-Set it up separately using Python 3.12. The initial download is approximately
-4.6 GB. This setup was tested with MFLUX 0.24.0.
+## Optional local figure editing
+
+MFLUX runs FLUX.2 Klein on Apple Silicon. Give it a cropped figure and it
+can remove paper ruling, straighten lines, or redraw the figure on a white
+background. It can also change colors or drawing details. Compare the edited
+image with the original when labels, arrows, or colors carry meaning.
+
+| Original crop | Edited with local FLUX |
+| --- | --- |
+| *Image placeholder for the original drawing.* | *Image placeholder for the edited drawing.* |
+
+<!-- Replace the table placeholders with two images from the same figure. -->
+
+### Install the editor
+
+Use Python 3.12 for the separate MFLUX environment. The model download is
+approximately 4.6 GB. This setup was tested with MFLUX 0.24.0.
 
 ```sh
 editor_dir="$HOME/Library/Application Support/ink2md/figure-editor"
@@ -37,7 +143,9 @@ python3.12 -m venv "$editor_dir/venv"
 "$editor_dir/venv/bin/hf" download mlx-community/flux2-klein-4b-4bit --local-dir "$editor_dir/model"
 ```
 
-Copy `ink2md/config.yaml` and add the editor and model paths.
+Copy [the default config](ink2md/config.yaml) to a file such as
+`figure-edit.yaml`. Add this block to the copy and keep its existing Ollama
+settings:
 
 ```yaml
 figure_edit:
@@ -45,85 +153,51 @@ figure_edit:
   model_dir: "~/Library/Application Support/ink2md/figure-editor/model"
 ```
 
-- **Standard config.** Save and embed the original crop.
-- **MFLUX config.** Save and embed the original crop and the edited PNG.
-- **MFLUX config with `--edit-figures`.** Save and embed only the edited PNG.
+### Choose which attachments to save
 
-The editor runs offline and caches edits by the original crop and model. Review
-labels, arrows, and any colors that carry meaning in edited figures. If editing
-fails, fix the editor setup and rerun the conversion.
+| How you run ink2md | Saved and embedded in the note |
+| --- | --- |
+| Standard config | Original crop |
+| MFLUX config | Original crop and edited PNG |
+| MFLUX config with `--edit-figures` | Edited PNG only |
 
-```sh
-ink2md "/path/to/notebook.pdf" --config /path/to/config.yaml --edit-figures --output-dir output
-```
-
-Use separate preview destinations when comparing modes on the same PDF. An
-already processed PDF is skipped when rerun against the same destination.
-If you already installed ink2md with pipx from your local checkout, pull the
-latest changes and run `pipx reinstall ink2md` to update the command.
-
-## Setup
-
-Use Python 3.9 or later and install [Ollama](https://ollama.com/). Open Ollama so its local service is running. On a Mac with Homebrew, install pipx and add its command directory to your PATH.
+To preview both versions:
 
 ```sh
-brew install pipx
-pipx ensurepath
+ink2md "/path/to/notebook.pdf" --config figure-edit.yaml --output-dir output/figure-comparison
 ```
 
-Open a new Terminal window. From your checkout of this repository, install the CLI, verify it is available, and download the transcription model.
+Add `--edit-figures` for the edited-only mode. Use a fresh preview directory
+when comparing modes on the same PDF. An unchanged PDF is skipped if it has
+already been processed for that destination.
 
-```sh
-pipx install .
-ink2md --help
-ollama pull qwen3-vl:8b-instruct
-ink2md setup
-```
+Once set up, you run only `ink2md`. It starts MFLUX when it has a figure to
+edit and caches completed edits so it can reuse them. If editing fails, check
+the editor and model paths, then rerun the conversion.
 
-If `ink2md` is missing from your PATH, run `~/.local/bin/ink2md --help` to check the installation. For the current shell, run `export PATH="$HOME/.local/bin:$PATH"`.
+## Notes, files, and settings
 
-Setup asks for the existing folder where you export or sync your PDFs and
-your own Obsidian vault or another existing Markdown folder. You can run setup again
-to change either path, or supply both paths directly.
+- **Notes.** Each update note has the notebook name as its first tag, followed
+  by topical tags. It records the PDF filename, version hash, and page
+  numbers. Filenames use `Notebook - Update YYYY-MM-DD.md` by default. To name
+  a single update yourself, use `--title "Planning decisions"`. If the filename
+  is already in use, ink2md can add a source hash suffix.
+- **PDFs.** The source PDFs stay in your sync or export folder. ink2md writes
+  new notes and figure attachments without overwriting existing notes.
+- **History.** The local database at
+  `~/Library/Application Support/ink2md/ink2md.sqlite3` stores page fingerprints,
+  transcriptions, and edited figures so repeat conversions can skip work.
+- **Transcription.** Pages render in color at 250 DPI by default. Apple Vision
+  can handle eligible single-color pen strokes. Qwen reads page images when
+  Apple Vision is unsuitable or unavailable. The prompt asks Qwen to preserve
+  the original language and mark illegible writing as `[unclear]`. Review
+  uncertain text against the PDF.
+- **Overrides.** Pass `--vault` to use a different Obsidian vault for a run.
+  To change the Ollama model, DPI, context size, or timeout, edit a copy of
+  [the default config](ink2md/config.yaml) and pass it with `--config`.
 
-```sh
-ink2md setup --source "$HOME/Quaderno Notes" --destination "/path/to/your/vault"
-```
-
-Setup suggests `~/Quaderno Notes` and the iCloud `Zettelkasten` vault. Enter your
-own paths if your folders are elsewhere. If both suggested folders already match
-your setup, you can run `ink2md scan` immediately. On macOS,
-setup also builds the optional Apple Vision helper if Swift is available.
-
-## Convert
-
-After your PDF finishes exporting or syncing, try a single PDF in a local preview folder.
-
-```sh
-ink2md "/path/to/notebook export.pdf" --output-dir output
-```
-
-Review the note in `output/Notes/`. Running the same command again skips the unchanged PDF.
-
-Run `ink2md scan` to process all PDFs under the configured source folder, including subfolders. Pass
-a folder after `scan` to scan a different location. On the first scan, previously unseen
-PDFs are imported in full. Subsequent scans skip unchanged PDFs and process only
-new or edited pages in changed files. Files modified in the last ten seconds are
-deferred until the next scan. The command exits when the scan finishes.
-
-The CLI writes Markdown directly to the configured destination. Use `ink2md scan --output-dir output` to preview a full folder scan. Moving or removing pages alone creates no note. New notes record the source PDF filename, version hash, and page numbers. The PDFs stay in the synced source folder.
-
-Each update uses the notebook name as its first tag, followed by topical tags. The Markdown title combines the notebook name with a short title based on the changed pages. Filenames default to `Notebook - Update YYYY-MM-DD.md`. Pass `--title "Planning decisions"` to set the short title in both places. A collision with an existing filename adds a source hash suffix. The frontmatter includes the full source hash and uses a single distinct written date when available, falling back to the PDF's modification date. Existing notes are preserved.
-
-The local database at `~/Library/Application Support/ink2md/ink2md.sqlite3` stores page fingerprints and transcriptions for both local previews and vault conversions. It is created on the first conversion. The prompt preserves the original language and asks for `[unclear]` on illegible writing. Review uncertain or important material against the source PDF.
-
-Use `--vault` to select a different Obsidian vault. The CLI writes Markdown at the vault root, reads PDFs from their source location, and leaves the vault attachments folder available for embedded assets.
-
-To tune the model, DPI, context size, or timeout, copy `ink2md/config.yaml` and
-pass your edited file with `--config`. Select an installed local vision model.
-The 8,192-token context gives the default 250 DPI scan room for image tokens and
-transcription. The reader detects changes during the snapshot, and files are
-published only after every page has passed validation.
+To update a pipx installation made from a local checkout, pull the latest
+changes in that checkout and run `pipx reinstall ink2md`.
 
 ## Development
 
@@ -131,5 +205,3 @@ published only after every page has passed validation.
 ./install.sh
 .venv/bin/python -m unittest discover -s tests -v
 ```
-
-The PDF processor renders an immutable byte snapshot. The Ollama adapter returns one structured transcription per page. Python validates the returned fields and owns the metadata and filenames. The CLI publishes complete files with exclusive creation. Sketch reconstruction, folder watching, and handwritten command execution belong to later phases.
