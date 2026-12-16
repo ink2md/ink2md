@@ -1,6 +1,6 @@
-# QUADERNO to Obsidian
+# ink2md
 
-The CLI converts new and edited pages in a synced QUADERNO PDF into an Obsidian-ready Markdown note. It renders color pages with PDF annotations at 250 DPI and processes them locally. Each update note records the source PDF filename, version hash, and page numbers.
+ink2md is a macOS CLI that converts new and edited pages in synced QUADERNO PDFs to Obsidian-ready Markdown. It renders color pages with PDF annotations at 250 DPI and processes them locally with Ollama. Each update note records the source PDF filename, version hash, and page numbers.
 
 Each page is routed independently. On blank or ruled templates with ink annotations, the CLI crops around the ink at the configured resolution. Single-color ink can use Apple Vision when its text boxes cover the pen strokes and recognition confidence is high. Ollama then formats the recognized text, and the CLI checks that its words survived formatting. Pages with uncovered ink, multiple colors, or unavailable OCR go to Qwen as images. Other page backgrounds keep the full image. Route decisions appear in the JSON logs. Use `--image-only` for full-page Qwen on every page.
 
@@ -25,15 +25,16 @@ ink2md setup
 If `ink2md` is missing from your PATH, run `~/.local/bin/ink2md --help` to check the installation. For the current shell, run `export PATH="$HOME/.local/bin:$PATH"`.
 
 Setup asks for the existing folder where the QUADERNO PC App syncs your PDFs and
-the existing folder where you want new Markdown notes. You can run setup again
+your own Obsidian vault or another existing Markdown folder. You can run setup again
 to change either path, or supply both paths directly.
 
 ```sh
 ink2md setup --source "$HOME/Quaderno Notes" --destination "/path/to/your/vault"
 ```
 
-The defaults are `~/Quaderno Notes` and the iCloud `Zettelkasten` vault. If those
-paths already work for you, you can run `ink2md scan` immediately. On macOS,
+Setup suggests `~/Quaderno Notes` and the iCloud `Zettelkasten` vault. Enter your
+own paths if your folders are elsewhere. If both suggested folders already match
+your setup, you can run `ink2md scan` immediately. On macOS,
 setup also builds the optional Apple Vision helper if Swift is available.
 
 ## Convert
