@@ -30,6 +30,43 @@ class AnnotatedPageProvider:
 
 
 class ConversionTest(unittest.TestCase):
+    def test_figure_edit_attachment_modes_share_the_edit_cache(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "Figure.pdf"
+            with pymupdf.open() as document:
+                page = document.new_page(width=200, height=240)
+                page.insert_text((20, 40), "Paragraph")
+                page.draw_rect((40, 100, 120, 160), fill=(0, 0, 0))
+                document.save(source)
+                edited = page.get_pixmap(clip=pymupdf.Rect(0, 0, 30, 30)).tobytes("png")
+            provider = Ollama("local", 10, "transcribe", 8192)
+            editor = unittest.mock.Mock(cache_key="local-editor")
+            editor.edit.return_value = edited
+            with patch.object(provider, "transcribe", return_value=PAGE):
+                both = convert_update(source, root / "both", provider, 72, root / "state.sqlite3",
+                                      auto=True, editor=editor)
+                edited_only = convert_update(source, root / "edited", provider, 72, root / "state.sqlite3",
+                                             auto=True, editor=editor, edited_only=True)
+            self.assertIn("![Figure from page 1]", both.read_text())
+            self.assertIn("![Edited figure from page 1]", both.read_text())
+            self.assertNotIn("![Figure from page 1]", edited_only.read_text())
+            self.assertIn("![Edited figure from page 1]", edited_only.read_text())
+            self.assertEqual(len(list((root / "both").rglob("*.png"))), 2)
+            self.assertEqual(len(list((root / "edited").rglob("*.png"))), 1)
+            editor.edit.assert_called_once()
+
+            failure = root / "failed"
+            editor.cache_key = "failing-editor"
+            editor.edit.side_effect = RuntimeError("Editor failed")
+            with self.assertRaisesRegex(RuntimeError, "Editor failed"):
+                convert_update(source, failure, provider, 72, root / "state.sqlite3",
+                               auto=True, editor=editor, edited_only=True)
+            self.assertFalse(failure.exists())
+            editor.edit.side_effect = None
+            self.assertIsNotNone(convert_update(source, failure, provider, 72, root / "state.sqlite3",
+                                                auto=True, editor=editor, edited_only=True))
+
     def test_multiple_rectangle_markers_embed_figures_between_paragraphs(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

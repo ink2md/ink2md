@@ -26,3 +26,7 @@ def initialize(db):
         settings TEXT, fingerprint TEXT, page TEXT NOT NULL,
         PRIMARY KEY (settings, fingerprint)
     )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS figure_edits (
+        settings TEXT, fingerprint TEXT, png BLOB NOT NULL,
+        PRIMARY KEY (settings, fingerprint)
+    )""")

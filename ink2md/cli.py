@@ -16,6 +16,7 @@ import pymupdf
 import yaml
 
 from processors.handwriting import Ollama
+from processors.figure_edit import FigureEditor
 from processors.markdown import assemble_page, build_note, validate_page
 from processors.pdf import read_pdf, render_updates
 from processors.routing import AppleVision, transcribe_page
@@ -56,10 +57,34 @@ def cached_transcription(db, settings, provider, recognizer, png, strokes, key, 
     return page
 
 
+def figure_attachments(db, editor, edited_only, png, image_hash, attachments, notes_dir, pending):
+    images = [] if edited_only else [("Figure", "figure", png)]
+    if editor:
+        key = (editor.cache_key, image_hash)
+        row = db.execute("SELECT png FROM figure_edits WHERE settings = ? AND fingerprint = ?",
+                         key).fetchone()
+        if row:
+            edited = row[0]
+        else:
+            LOG.info(json.dumps({"event": "editing_figure"}))
+            edited = editor.edit(png)
+            db.execute("INSERT INTO figure_edits VALUES (?, ?, ?)", (*key, edited))
+        images.append(("Edited figure", "figure-edited", edited))
+    parts = []
+    for label, prefix, image in images:
+        asset = attachments / f"{prefix}-{sha256(image).hexdigest()}.png"
+        pending[asset] = image
+        parts.append((label, os.path.relpath(asset, notes_dir).replace(os.sep, "/")))
+    return parts
+
+
 def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state: Path,
-                   *, auto=False, recognizer=None, title=None, notes_dir=None):
+                   *, auto=False, recognizer=None, title=None, notes_dir=None,
+                   editor=None, edited_only=False):
     if source.suffix.lower() != ".pdf":
         raise ValueError("The input must have a .pdf extension.")
+    if edited_only and editor is None:
+        raise ValueError("Configure a local figure editor before using --edit-figures.")
     notebook = source.stem
     attachments = (output if notes_dir is None else notes_dir) / "Attachments" / "ink2md"
     notes_dir = output / "Notes" if notes_dir is None else notes_dir
@@ -98,9 +123,8 @@ def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state
                 for is_figure, image in layout:
                     image_hash = sha256(image).hexdigest()
                     if is_figure:
-                        asset = attachments / f"figure-{image_hash}.png"
-                        pending_assets[asset] = image
-                        parts.append(os.path.relpath(asset, notes_dir).replace(os.sep, "/"))
+                        parts.extend(figure_attachments(db, editor, edited_only, image, image_hash,
+                                                        attachments, notes_dir, pending_assets))
                     else:
                         parts.append(cached_transcription(db, settings, provider, None, image, (),
                                                           fingerprint((image_hash, ())), number))
@@ -155,7 +179,9 @@ def main(argv=None) -> int:
     inputs.add_argument("pdf", type=Path, nargs="?")
     inputs.add_argument("--scan", nargs="?", type=Path, const=True,
                         help="Scan a folder recursively (default: configured source folder)")
-    parser.add_argument("--image-only", action="store_true", help="Use full-page Qwen transcription")
+    image_options = parser.add_mutually_exclusive_group()
+    image_options.add_argument("--image-only", action="store_true", help="Use full-page Qwen transcription")
+    image_options.add_argument("--edit-figures", action="store_true", help="Save only edited figure attachments")
     parser.add_argument("--config", type=Path, default=ROOT / "config.yaml")
     parser.add_argument("--title", help="Short title to use in the filename and note")
     destination = parser.add_mutually_exclusive_group()
@@ -197,6 +223,19 @@ def main(argv=None) -> int:
         if not os.access(helper, os.X_OK):
             helper = Path(sys.prefix) / "quaderno-vision"
         auto = not args.image_only
+        editor = None
+        if auto and "figure_edit" in config:
+            figure_config = config["figure_edit"]
+            if not isinstance(figure_config, dict) or any(
+                not isinstance(figure_config.get(key), str) or not figure_config[key].strip()
+                for key in ("executable", "model_dir")
+            ):
+                raise ValueError("Set figure_edit.executable and figure_edit.model_dir in the configuration.")
+            config_dir = args.config.expanduser().resolve().parent
+            editor = FigureEditor(*(config_dir / Path(figure_config[key]).expanduser()
+                                    for key in ("executable", "model_dir")))
+        if args.edit_figures and editor is None:
+            raise ValueError("Configure figure_edit in your YAML file before using --edit-figures.")
         recognizer = AppleVision(helper) if auto and os.access(helper, os.X_OK) else None
         title = " ".join(args.title.split()) if args.title else None
         if args.scan is None:
@@ -220,7 +259,8 @@ def main(argv=None) -> int:
                 LOG.info(json.dumps({"event": "pdf_deferred", "file": source.name}))
                 continue
             note = convert_update(source, output, provider, dpi, default_state_path(),
-                                  auto=auto, recognizer=recognizer, title=title, notes_dir=notes_dir)
+                                  auto=auto, recognizer=recognizer, title=title, notes_dir=notes_dir,
+                                  editor=editor, edited_only=args.edit_figures)
             if note:
                 print(note, flush=True)
                 wrote_note = True

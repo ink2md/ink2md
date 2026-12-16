@@ -50,7 +50,7 @@ def assemble_page(parts, number):
     transcriptions = [part for part in parts if isinstance(part, dict)]
     dates = {part["date"] for part in transcriptions if part["date"]}
     markdown = [part["markdown"].strip() if isinstance(part, dict)
-                else f"![Figure from page {number}]({quote(part)})" for part in parts]
+                else f"![{part[0]} from page {number}]({quote(part[1])})" for part in parts]
     return {
         "title": next((part["title"] for part in transcriptions if part["title"].strip()), ""),
         "date": dates.pop() if len(dates) == 1 else "",

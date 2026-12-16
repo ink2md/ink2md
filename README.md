@@ -24,6 +24,41 @@ a clearly separated, unmarked image or drawing below a paragraph. For a fully
 flattened export, this pen-marker convention is unavailable. Use `--image-only`
 to process full pages without extracting figures.
 
+### Optional local figure editing
+
+On the experiment branch, local figure editing uses MFLUX on Apple Silicon.
+Set it up separately using Python 3.12. The initial download is approximately
+4.6 GB. This setup was tested with MFLUX 0.24.0.
+
+```sh
+editor_dir="$HOME/Library/Application Support/ink2md/figure-editor"
+python3.12 -m venv "$editor_dir/venv"
+"$editor_dir/venv/bin/python" -m pip install 'mflux==0.24.0'
+"$editor_dir/venv/bin/hf" download mlx-community/flux2-klein-4b-4bit --local-dir "$editor_dir/model"
+```
+
+Copy `ink2md/config.yaml` and add the editor and model paths.
+
+```yaml
+figure_edit:
+  executable: "~/Library/Application Support/ink2md/figure-editor/venv/bin/mflux-generate-flux2-edit"
+  model_dir: "~/Library/Application Support/ink2md/figure-editor/model"
+```
+
+With that config, ink2md saves and embeds both versions by default. Add
+`--edit-figures` to save and embed only the edited PNG. With the standard config,
+ink2md saves the original crop. Existing notes and their
+attachments stay in place. The editor runs offline and caches edits by the
+original crop and model. If editing fails, the PDF can be retried after fixing
+the editor setup. Review labels and arrows in edited figures.
+
+```sh
+ink2md "/path/to/notebook.pdf" --config /path/to/config.yaml --edit-figures --output-dir output
+```
+
+Use separate preview destinations when comparing modes on the same PDF. An
+already processed PDF is skipped when rerun against the same destination.
+
 ## Setup
 
 Use Python 3.9 or later and install [Ollama](https://ollama.com/). Open Ollama so its local service is running. On a Mac with Homebrew, install pipx and add its command directory to your PATH.
