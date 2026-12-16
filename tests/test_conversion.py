@@ -30,6 +30,39 @@ class AnnotatedPageProvider:
 
 
 class ConversionTest(unittest.TestCase):
+    def test_multiple_rectangle_markers_embed_figures_between_paragraphs(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "Marked.pdf"
+            provider = Ollama("local", 10, "transcribe", 8192)
+            with pymupdf.open() as document:
+                page = document.new_page(width=320, height=360)
+                for x in range(10, 320, 10):
+                    page.draw_line((x, 0), (x, 360), width=0.3)
+                for y in range(10, 360, 10):
+                    page.draw_line((0, y), (320, y), width=0.3)
+                page.insert_text((20, 40), "Above")
+                page.insert_text((20, 170), "Between")
+                page.insert_text((20, 320), "Below")
+                page.draw_circle((110, 108), 15, fill=(1, 0, 0))
+                page.draw_circle((210, 230), 20, fill=(0, 0, 1))
+                page.add_ink_annot([
+                    [(60, 75), (160, 77), (161, 142), (62, 140), (60, 75)],
+                    [(161, 196), (261, 194), (260, 268)],
+                    [(161, 197), (164, 269)],
+                    [(163, 270), (261, 270)],
+                ])
+                document.save(source)
+            returned = [{**PAGE, "markdown": label} for label in ("Above", "Between", "Below")]
+            with patch.object(provider, "transcribe", side_effect=returned) as transcribe:
+                note = convert_update(source, root / "preview", provider, 72,
+                                      root / "state.sqlite3", auto=True)
+            self.assertEqual(transcribe.call_count, 3)
+            content = note.read_text()
+            body = content.split("## Page 1\n\n")[1]
+            self.assertRegex(body, r"Above\n\n!\[Figure.*\n\nBetween\n\n!\[Figure.*\n\nBelow")
+            self.assertEqual(len(list((root / "preview" / "Attachments" / "ink2md").glob("*.png"))), 2)
+
     def test_extracts_separate_figure_into_vault_and_reuses_text(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

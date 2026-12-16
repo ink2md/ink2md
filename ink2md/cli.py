@@ -16,7 +16,7 @@ import pymupdf
 import yaml
 
 from processors.handwriting import Ollama
-from processors.markdown import build_note, validate_page
+from processors.markdown import assemble_page, build_note, validate_page
 from processors.pdf import read_pdf, render_updates
 from processors.routing import AppleVision, transcribe_page
 from processors.state import changed_pages, fingerprint, initialize
@@ -41,6 +41,19 @@ def publish(path: Path, data: bytes) -> None:
             os.link(temp, path)
         finally:
             temp.unlink()
+
+
+def cached_transcription(db, settings, provider, recognizer, png, strokes, key, number):
+    cached = db.execute("SELECT page FROM transcriptions WHERE settings = ? AND fingerprint = ?",
+                        (settings, key)).fetchone()
+    if cached:
+        page, route = validate_page(json.loads(cached[0])), "cache"
+    else:
+        LOG.info(json.dumps({"event": "transcribing_page", "page": number}))
+        page, route = transcribe_page(provider, recognizer, png, strokes)
+        db.execute("INSERT INTO transcriptions VALUES (?, ?, ?)", (settings, key, json.dumps(page)))
+    LOG.info(json.dumps({"event": "page_transcribed", "page": number, "route": route}))
+    return page
 
 
 def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state: Path,
@@ -75,30 +88,25 @@ def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state
             original.read_bytes() == data
         )
         keys, numbers, pages = [], [], []
-        figures = {}
         pending_assets = {}
-        for number, png, strokes, crops, key, changed in changed_pages(render_updates(data, dpi, auto), previous):
+        for number, png, strokes, layout, key, changed in changed_pages(render_updates(data, dpi, auto), previous):
             keys.append(key)
             if not changed or has_legacy_note:
                 continue
-            transcription_key = key
-            if crops:
-                png, figure = crops
-                strokes = ()
-                transcription_key = fingerprint((sha256(png).hexdigest(), strokes))
-                asset = attachments / f"figure-{sha256(figure).hexdigest()}.png"
-                pending_assets[asset] = figure
-                figures[number] = os.path.relpath(asset, notes_dir).replace(os.sep, "/")
-            cached = db.execute("SELECT page FROM transcriptions WHERE settings = ? AND fingerprint = ?",
-                                (settings, transcription_key)).fetchone()
-            if cached:
-                page, route = validate_page(json.loads(cached[0])), "cache"
+            if layout:
+                parts = []
+                for is_figure, image in layout:
+                    image_hash = sha256(image).hexdigest()
+                    if is_figure:
+                        asset = attachments / f"figure-{image_hash}.png"
+                        pending_assets[asset] = image
+                        parts.append(os.path.relpath(asset, notes_dir).replace(os.sep, "/"))
+                    else:
+                        parts.append(cached_transcription(db, settings, provider, None, image, (),
+                                                          fingerprint((image_hash, ())), number))
+                page = assemble_page(parts, number)
             else:
-                LOG.info(json.dumps({"event": "transcribing_page", "page": number}))
-                page, route = transcribe_page(provider, recognizer, png, strokes)
-                db.execute("INSERT INTO transcriptions VALUES (?, ?, ?)",
-                           (settings, transcription_key, json.dumps(page)))
-            LOG.info(json.dumps({"event": "page_transcribed", "page": number, "route": route}))
+                page = cached_transcription(db, settings, provider, recognizer, png, strokes, key, number)
             numbers.append(number)
             pages.append(page)
 
@@ -109,7 +117,7 @@ def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state
             note = notes_dir / f"{name}.md"
             content = build_note(pages, label, fallback, digest, notebook=notebook,
                                  short_title=title, page_numbers=numbers,
-                                 source_name=source.name, figures=figures).encode("utf-8")
+                                 source_name=source.name).encode("utf-8")
             for asset, figure in pending_assets.items():
                 asset.parent.mkdir(parents=True, exist_ok=True)
                 try:

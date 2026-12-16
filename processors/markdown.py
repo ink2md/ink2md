@@ -45,9 +45,22 @@ def validate_page(page: dict) -> dict:
     return {**page, "markdown": body}
 
 
+def assemble_page(parts, number):
+    """Combine validated text and internally generated figure paths in reading order."""
+    transcriptions = [part for part in parts if isinstance(part, dict)]
+    dates = {part["date"] for part in transcriptions if part["date"]}
+    markdown = [part["markdown"].strip() if isinstance(part, dict)
+                else f"![Figure from page {number}]({quote(part)})" for part in parts]
+    return {
+        "title": next((part["title"] for part in transcriptions if part["title"].strip()), ""),
+        "date": dates.pop() if len(dates) == 1 else "",
+        "tags": [tag for part in transcriptions for tag in part["tags"]],
+        "markdown": "\n\n".join(filter(None, markdown)),
+    }
+
+
 def build_note(pages: list[dict], stem: str, fallback: date, digest: str,
-               *, notebook=None, short_title=None, page_numbers=None, source_name=None,
-               figures=None) -> str:
+               *, notebook=None, short_title=None, page_numbers=None, source_name=None) -> str:
     title = short_title or next((" ".join(p["title"].split())[:100] for p in pages
                                  if p["title"].strip()), stem)
     if notebook:
@@ -74,11 +87,7 @@ def build_note(pages: list[dict], stem: str, fallback: date, digest: str,
     heading = "".join("\\" + character if character in punctuation else character for character in title)
     sections = []
     for number, page in zip(page_numbers or range(1, len(pages) + 1), pages):
-        figure = figures.get(number) if figures else None
         body = page["markdown"].rstrip()
-        if figure:
-            embed = f"![Figure from page {number}]({quote(figure)})"
-            body = f"{body}\n\n{embed}" if body else embed
         if body:
             sections.append(f"## Page {number}\n\n{body}")
     parts = [f"---\n{frontmatter}\n---\n# {heading}"]

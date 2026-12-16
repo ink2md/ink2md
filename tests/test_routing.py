@@ -11,16 +11,19 @@ class RoutingTest(unittest.TestCase):
     def test_splits_large_ink_outline_below_handwriting(self):
         with pymupdf.open() as document:
             page = document.new_page(width=200, height=240)
+            for y in range(20, 240, 20):
+                page.draw_line((0, y), (200, y), width=0.3)
             page.add_ink_annot([
                 [(20, 35), (24, 43), (30, 35)],
                 [(35, 35), (40, 43), (45, 37)],
-                [(40, 100), (120, 100), (120, 160), (40, 160), (40, 100)],
+                [(40, 100), (120, 100), (120, 160)],
+                [(120, 160), (40, 180)],
             ])
-            _, _, crops = next(render_updates(document.tobytes(), 72, auto=True))
-        paragraph, figure = map(pymupdf.Pixmap, crops)
+            _, _, parts = next(render_updates(document.tobytes(), 72, auto=True))
+        paragraph, figure = [pymupdf.Pixmap(image) for _, image in parts]
         self.assertLess(paragraph.height, 100)
         self.assertGreater(figure.width, 80)
-        self.assertGreater(figure.height, 60)
+        self.assertGreater(figure.height, 80)
 
     def test_keeps_full_page_when_text_continues_below_figure(self):
         with pymupdf.open() as document:

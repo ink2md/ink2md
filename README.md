@@ -6,12 +6,23 @@ ink2md renders pages in color at 250 DPI by default, including visible PDF annot
 
 Each page is routed independently. On blank or ruled templates with ink annotations, the CLI crops around the ink at the configured resolution. Single-color ink can use Apple Vision when its text boxes cover the pen strokes and recognition confidence is high. Ollama then formats the recognized text, and the CLI checks that its words survived formatting. Pages with uncovered ink, multiple colors, or unavailable OCR go to Qwen as images. Other page backgrounds keep the full image. Route decisions appear in the JSON logs. Use `--image-only` for full-page Qwen on every page.
 
-When a paragraph sits above a clearly separate image, vector drawing, or large ink outline in the
-PDF, ink2md renders the figure with a margin, saves it as a PNG in
-`Attachments/ink2md/`, and embeds it below the transcribed text. In preview
-mode, the attachments stay in the preview directory. Pages with overlapping
-content, flattened sketches without separate PDF elements, or text continuing
-below the figure use the regular transcription route.
+## Mark figures
+
+Draw one closed rectangle around each figure you want to embed. Use one
+continuous stroke or up to four strokes that meet at the corners. A redrawn
+side works if it reconnects to the adjacent sides. Leave a small gap between
+the border and the drawing, including any labels. Keep surrounding paragraphs
+outside the box.
+
+The markers work on blank, ruled, grid, and dotted paper when the export
+preserves the pen strokes as PDF ink annotations. ink2md keeps paragraphs and
+figures in top-to-bottom order and places figures on the same row left to right.
+
+ink2md saves each figure as a PNG in `Attachments/ink2md/` and embeds it in
+the note. Preview attachments stay in the preview directory. It can also detect
+a clearly separated, unmarked image or drawing below a paragraph. For a fully
+flattened export, this pen-marker convention is unavailable. Use `--image-only`
+to process full pages without extracting figures.
 
 ## Setup
 
