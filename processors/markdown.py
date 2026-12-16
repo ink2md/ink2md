@@ -1,6 +1,7 @@
 from datetime import date
 import re
 from string import punctuation
+from urllib.parse import quote
 
 import yaml
 
@@ -45,7 +46,8 @@ def validate_page(page: dict) -> dict:
 
 
 def build_note(pages: list[dict], stem: str, fallback: date, digest: str,
-               *, notebook=None, short_title=None, page_numbers=None, source_name=None) -> str:
+               *, notebook=None, short_title=None, page_numbers=None, source_name=None,
+               figures=None) -> str:
     title = short_title or next((" ".join(p["title"].split())[:100] for p in pages
                                  if p["title"].strip()), stem)
     if notebook:
@@ -70,10 +72,14 @@ def build_note(pages: list[dict], stem: str, fallback: date, digest: str,
         metadata["source_pages"] = page_numbers
     frontmatter = yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False).rstrip()
     heading = "".join("\\" + character if character in punctuation else character for character in title)
-    sections = [
-        f"## Page {number}\n\n{page['markdown'].rstrip()}"
-        for number, page in zip(page_numbers or range(1, len(pages) + 1), pages)
-        if page["markdown"].strip()
-    ]
+    sections = []
+    for number, page in zip(page_numbers or range(1, len(pages) + 1), pages):
+        figure = figures.get(number) if figures else None
+        body = page["markdown"].rstrip()
+        if figure:
+            embed = f"![Figure from page {number}]({quote(figure)})"
+            body = f"{body}\n\n{embed}" if body else embed
+        if body:
+            sections.append(f"## Page {number}\n\n{body}")
     parts = [f"---\n{frontmatter}\n---\n# {heading}"]
     return "\n\n".join([*parts, *sections]) + "\n"

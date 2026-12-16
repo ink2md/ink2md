@@ -9,12 +9,12 @@ def fingerprint(value) -> str:
 
 def changed_pages(images, previous):
     remaining = Counter(previous)
-    for number, (png, strokes) in enumerate(images, 1):
+    for number, (png, strokes, crops) in enumerate(images, 1):
         key = fingerprint((sha256(png).hexdigest(), strokes))
         changed = remaining[key] == 0
         if not changed:
             remaining[key] -= 1
-        yield number, key, png, strokes, changed
+        yield number, png, strokes, crops, key, changed
 
 
 def initialize(db):

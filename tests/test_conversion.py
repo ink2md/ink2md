@@ -30,6 +30,45 @@ class AnnotatedPageProvider:
 
 
 class ConversionTest(unittest.TestCase):
+    def test_extracts_separate_figure_into_vault_and_reuses_text(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "Figures.pdf"
+            vault = root / "vault"
+            provider = Ollama("local", 10, "transcribe", 8192)
+
+            def save(color):
+                pixmap = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 80, 60), False)
+                pixmap.set_rect(pixmap.irect, color)
+                with pymupdf.open() as document:
+                    page = document.new_page(width=200, height=240)
+                    page.insert_text((20, 40), "Paragraph above figure.")
+                    page.insert_image(pymupdf.Rect(40, 100, 120, 160), pixmap=pixmap)
+                    document.save(source)
+
+            def update():
+                return convert_update(source, vault / "QUADERNO", provider, 72,
+                                      root / "state.sqlite3", auto=True, notes_dir=vault)
+
+            save((255, 0, 0))
+            with patch.object(provider, "transcribe", return_value=PAGE) as transcribe:
+                first = update()
+                content = first.read_text()
+                first_asset, = (vault / "Attachments" / "ink2md").glob("*.png")
+                self.assertIn(f"![Figure from page 1](Attachments/ink2md/{first_asset.name})", content)
+                crop = pymupdf.Pixmap(first_asset)
+                self.assertEqual((crop.width, crop.height), (96, 76))
+                self.assertEqual(crop.pixel(20, 20), (255, 0, 0))
+                self.assertEqual(pymupdf.Pixmap(transcribe.call_args.args[0]).height, 92)
+
+                save((0, 0, 255))
+                second = update()
+                self.assertNotEqual(first, second)
+                self.assertEqual(transcribe.call_count, 1)
+                self.assertEqual(first.read_text(), content)
+                self.assertEqual(len(list(first_asset.parent.glob("*.png"))), 2)
+                self.assertIsNone(update())
+
     def test_setup_saves_scan_source_and_markdown_destination(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

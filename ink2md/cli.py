@@ -17,7 +17,7 @@ import yaml
 
 from processors.handwriting import Ollama
 from processors.markdown import build_note, validate_page
-from processors.pdf import read_pdf, render_inputs
+from processors.pdf import read_pdf, render_updates
 from processors.routing import AppleVision, transcribe_page
 from processors.state import changed_pages, fingerprint, initialize
 from ink2md.settings import app_directory, locations, setup
@@ -48,6 +48,7 @@ def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state
     if source.suffix.lower() != ".pdf":
         raise ValueError("The input must have a .pdf extension.")
     notebook = source.stem
+    attachments = (output if notes_dir is None else notes_dir) / "Attachments" / "ink2md"
     notes_dir = output / "Notes" if notes_dir is None else notes_dir
     stem = re.sub(r"[^\w -]+", "-", notebook).strip(" -")[:80] or "Notebook"
     identity = (str(source.resolve()), str(output.resolve()))
@@ -74,18 +75,29 @@ def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state
             original.read_bytes() == data
         )
         keys, numbers, pages = [], [], []
-        for number, key, png, strokes, changed in changed_pages(render_inputs(data, dpi, auto), previous):
+        figures = {}
+        pending_assets = {}
+        for number, png, strokes, crops, key, changed in changed_pages(render_updates(data, dpi, auto), previous):
             keys.append(key)
             if not changed or has_legacy_note:
                 continue
+            transcription_key = key
+            if crops:
+                png, figure = crops
+                strokes = ()
+                transcription_key = fingerprint((sha256(png).hexdigest(), strokes))
+                asset = attachments / f"figure-{sha256(figure).hexdigest()}.png"
+                pending_assets[asset] = figure
+                figures[number] = os.path.relpath(asset, notes_dir).replace(os.sep, "/")
             cached = db.execute("SELECT page FROM transcriptions WHERE settings = ? AND fingerprint = ?",
-                                (settings, key)).fetchone()
+                                (settings, transcription_key)).fetchone()
             if cached:
                 page, route = validate_page(json.loads(cached[0])), "cache"
             else:
                 LOG.info(json.dumps({"event": "transcribing_page", "page": number}))
                 page, route = transcribe_page(provider, recognizer, png, strokes)
-                db.execute("INSERT INTO transcriptions VALUES (?, ?, ?)", (settings, key, json.dumps(page)))
+                db.execute("INSERT INTO transcriptions VALUES (?, ?, ?)",
+                           (settings, transcription_key, json.dumps(page)))
             LOG.info(json.dumps({"event": "page_transcribed", "page": number, "route": route}))
             numbers.append(number)
             pages.append(page)
@@ -97,7 +109,14 @@ def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state
             note = notes_dir / f"{name}.md"
             content = build_note(pages, label, fallback, digest, notebook=notebook,
                                  short_title=title, page_numbers=numbers,
-                                 source_name=source.name).encode("utf-8")
+                                 source_name=source.name, figures=figures).encode("utf-8")
+            for asset, figure in pending_assets.items():
+                asset.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    publish(asset, figure)
+                except FileExistsError:
+                    if asset.is_symlink() or asset.read_bytes() != figure:
+                        raise
             note.parent.mkdir(parents=True, exist_ok=True)
             try:
                 publish(note, content)

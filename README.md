@@ -6,6 +6,13 @@ ink2md renders pages in color at 250 DPI by default, including visible PDF annot
 
 Each page is routed independently. On blank or ruled templates with ink annotations, the CLI crops around the ink at the configured resolution. Single-color ink can use Apple Vision when its text boxes cover the pen strokes and recognition confidence is high. Ollama then formats the recognized text, and the CLI checks that its words survived formatting. Pages with uncovered ink, multiple colors, or unavailable OCR go to Qwen as images. Other page backgrounds keep the full image. Route decisions appear in the JSON logs. Use `--image-only` for full-page Qwen on every page.
 
+When a paragraph sits above a clearly separate image, vector drawing, or large ink outline in the
+PDF, ink2md renders the figure with a margin, saves it as a PNG in
+`Attachments/ink2md/`, and embeds it below the transcribed text. In preview
+mode, the attachments stay in the preview directory. Pages with overlapping
+content, flattened sketches without separate PDF elements, or text continuing
+below the figure use the regular transcription route.
+
 ## Setup
 
 Use Python 3.9 or later and install [Ollama](https://ollama.com/). Open Ollama so its local service is running. On a Mac with Homebrew, install pipx and add its command directory to your PATH.

@@ -24,13 +24,72 @@ def render_pages(data: bytes, dpi: int):
 
 
 def render_inputs(data: bytes, dpi: int, auto: bool):
+    for png, strokes, _ in render_updates(data, dpi, auto, figures=False):
+        yield png, strokes
+
+
+def render_updates(data: bytes, dpi: int, auto: bool, *, figures=True):
     with pymupdf.open(stream=data, filetype="pdf") as document:
         if document.needs_pass or not document.is_pdf or not document.page_count:
             raise ValueError("Expected a nonempty, unencrypted PDF.")
         for page in document:
             clip, strokes = ink_region(page) if auto else (None, ())
-            pixmap = page.get_pixmap(dpi=dpi, clip=clip, colorspace=pymupdf.csRGB, annots=True)
-            yield pixmap.tobytes("png"), strokes
+            png = render_png(page, dpi, clip)
+            regions = lower_figure(page) if auto and figures else None
+            crops = tuple(render_png(page, dpi, region) for region in regions) if regions else None
+            yield png, strokes, crops
+
+
+def render_png(page, dpi, clip):
+    return page.get_pixmap(dpi=dpi, clip=clip, colorspace=pymupdf.csRGB, annots=True).tobytes("png")
+
+
+def lower_figure(page):
+    """Split a clearly separated lower figure using PDF object and ink bounds."""
+    if page.rotation or page.first_widget:
+        return None
+    bounds = page.rect
+    marks = [(kind, pymupdf.Rect(box) & bounds) for kind, box in page.get_bboxlog()
+             if kind != "ignore-text"]
+    for annot in page.annots() or ():
+        if annot.type[0] == pymupdf.PDF_ANNOT_INK and annot.vertices:
+            padding = max(1, (annot.border or {}).get("width") or 1)
+            ink_marks = []
+            for stroke in annot.vertices:
+                if not stroke:
+                    continue
+                xs, ys = zip(*stroke)
+                rect = pymupdf.Rect(min(xs), min(ys), max(xs), max(ys))
+                kind = "ink-figure" if rect.width >= 40 and rect.height >= 32 else "annotation"
+                ink_marks.append((kind, (rect + (-padding, -padding, padding, padding)) & bounds))
+            if ink_marks:
+                outline = pymupdf.Rect()
+                for _, rect in ink_marks:
+                    outline |= rect
+                # The display list can include one combined path for all annotation strokes.
+                for index, (kind, rect) in enumerate(marks):
+                    if kind == "stroke-path" and all(abs(a - b) <= padding for a, b in zip(rect, outline)):
+                        marks.pop(index)
+                        break
+                marks.extend(ink_marks)
+        else:
+            marks.append(("annotation", annot.rect & bounds))
+    marks = [(kind, rect) for kind, rect in marks if not rect.is_empty]
+    candidates = [rect for kind, rect in marks
+                  if kind in {"fill-image", "fill-path", "stroke-path", "fill-shade", "ink-figure"}
+                  and rect.width >= 24 and rect.height >= 24]
+    if not candidates:
+        return None
+    figure = pymupdf.Rect()
+    for rect in candidates:
+        figure |= rect
+    figure = (figure + (-8, -8, 8, 8)) & bounds
+    above = [(kind, rect) for kind, rect in marks if rect.y1 <= figure.y0]
+    if not any(kind in {"fill-text", "stroke-text", "annotation"} for kind, _ in above):
+        return None
+    if any(rect.y1 > figure.y0 and rect not in figure for _, rect in marks):
+        return None
+    return pymupdf.Rect(bounds.x0, bounds.y0, bounds.x1, figure.y0), figure
 
 
 def ink_region(page):

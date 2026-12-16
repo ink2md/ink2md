@@ -3,11 +3,37 @@ from unittest.mock import Mock
 
 import pymupdf
 
-from processors.pdf import render_inputs
+from processors.pdf import render_inputs, render_updates
 from processors.routing import transcribe_page
 
 
 class RoutingTest(unittest.TestCase):
+    def test_splits_large_ink_outline_below_handwriting(self):
+        with pymupdf.open() as document:
+            page = document.new_page(width=200, height=240)
+            page.add_ink_annot([
+                [(20, 35), (24, 43), (30, 35)],
+                [(35, 35), (40, 43), (45, 37)],
+                [(40, 100), (120, 100), (120, 160), (40, 160), (40, 100)],
+            ])
+            _, _, crops = next(render_updates(document.tobytes(), 72, auto=True))
+        paragraph, figure = map(pymupdf.Pixmap, crops)
+        self.assertLess(paragraph.height, 100)
+        self.assertGreater(figure.width, 80)
+        self.assertGreater(figure.height, 60)
+
+    def test_keeps_full_page_when_text_continues_below_figure(self):
+        with pymupdf.open() as document:
+            page = document.new_page(width=200, height=240)
+            page.insert_text((20, 40), "Paragraph above.")
+            page.draw_rect((40, 100, 120, 160), fill=(0, 0, 0))
+            _, _, crops = next(render_updates(document.tobytes(), 72, auto=True))
+            self.assertIsNotNone(crops)
+            page.insert_text((20, 200), "More text below.")
+            image, _, crops = next(render_updates(document.tobytes(), 72, auto=True))
+        self.assertIsNone(crops)
+        self.assertEqual(pymupdf.Pixmap(image).height, 240)
+
     def test_uses_ocr_only_when_boxes_cover_ink_and_words_survive(self):
         provider = Mock()
         ocr = Mock()
