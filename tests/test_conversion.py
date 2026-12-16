@@ -1,0 +1,146 @@
+from io import BytesIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import pymupdf
+import yaml
+
+from main import convert_update
+from processors.handwriting import Ollama
+from processors.markdown import validate_page
+
+
+PAGE = {"title": "Réunion", "date": "2026-11-28", "tags": ["Projet A"],
+        "markdown": "### Suivi\n\n- [ ] Vérifier [unclear]"}
+
+
+class AnnotatedPageProvider:
+    model, prompt, context_tokens = "local", "transcribe", 8192
+
+    def transcribe(self, png):
+        pixmap = pymupdf.Pixmap(png)
+        assert pixmap.pixel(50, 50)[0] > pixmap.pixel(50, 50)[1]
+        return PAGE
+
+
+class ConversionTest(unittest.TestCase):
+    def test_notebook_updates_reuse_transcriptions_and_preserve_existing_notes(self):
+        class Provider:
+            model, prompt, context_tokens = "local", "transcribe", 8192
+
+            def __init__(self):
+                self.calls = 0
+
+            def transcribe(self, png):
+                self.calls += 1
+                return PAGE
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "Office Notes.pdf"
+            output = root / "output"
+            state = root / "state.sqlite3"
+            provider = Provider()
+
+            def write_pdf(labels):
+                with pymupdf.open() as document:
+                    for label in labels:
+                        document.new_page().insert_text((72, 72), label)
+                    document.save(source)
+
+            def update(**kwargs):
+                return convert_update(source, output, provider, 72, state, **kwargs)
+
+            write_pdf(["one", "two"])
+            first = update()
+            self.assertIn("Office Notes - Réunion", first.read_text())
+            self.assertIn("- office-notes", first.read_text())
+            self.assertEqual(provider.calls, 2)
+            first.write_text("Manual edit")
+            self.assertIsNone(update())
+
+            write_pdf(["new", "one", "two"])
+            inserted = update(title="Inserted page")
+            self.assertEqual(inserted.name, "Office Notes - Inserted page.md")
+            self.assertIn("## Page 1", inserted.read_text())
+            self.assertNotIn("## Page 2", inserted.read_text())
+            self.assertEqual(provider.calls, 3)
+
+            write_pdf(["two", "one", "new"])
+            self.assertIsNone(update())
+            write_pdf(["two", "edited", "new"])
+            edited = update()
+            self.assertIn("## Page 2", edited.read_text())
+            self.assertEqual(provider.calls, 4)
+
+            write_pdf(["two", "one", "new"])
+            self.assertIsNotNone(update())
+            self.assertEqual(provider.calls, 4)
+            self.assertEqual(first.read_text(), "Manual edit")
+
+    def test_annotated_pdf_and_edited_note(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "Sample notes.pdf"
+            with pymupdf.open() as document:
+                page = document.new_page(width=100, height=100)
+                square = page.add_rect_annot((25, 25, 75, 75))
+                square.set_colors(fill=(1, 0, 0))
+                square.update()
+                document.save(source)
+            vault = root / "vault"
+            output = vault / "QUADERNO"
+            state = root / "state.sqlite3"
+            source_data = source.read_bytes()
+            note = convert_update(source, output, AnnotatedPageProvider(), 72, state, notes_dir=vault)
+            content = note.read_text(encoding="utf-8")
+            metadata = yaml.safe_load(content.split("---", 2)[1])
+            self.assertEqual(metadata["title"], "Sample notes - Réunion")
+            self.assertEqual(metadata["date"], "2026-11-28")
+            self.assertEqual(metadata["tags"], ["sample-notes", "projet-a"])
+            self.assertEqual(metadata["source_pdf"], source.name)
+            self.assertEqual(metadata["source_pages"], [1])
+            self.assertIn("Vérifier [unclear]", content)
+            self.assertEqual(list(vault.iterdir()), [note])
+            self.assertEqual(source.read_bytes(), source_data)
+            note.write_text("Manual edit", encoding="utf-8")
+            self.assertIsNone(convert_update(source, output, AnnotatedPageProvider(), 72,
+                                             state, notes_dir=vault))
+            self.assertEqual(note.read_text(encoding="utf-8"), "Manual edit")
+
+    def test_escapes_active_markup_and_rejects_invalid_dates(self):
+        page = PAGE | {"markdown": "![[private note]]\n[x](https://example.com)\n<iframe>"}
+        self.assertEqual(
+            validate_page(page)["markdown"],
+            "&#33;&#91;[private note]]\n&#91;x](https://example.com)\n&#60;iframe>",
+        )
+        with self.assertRaises(ValueError):
+            validate_page(PAGE | {"date": "yesterday"})
+
+    def test_unwraps_markdown_without_accepting_nested_embeds(self):
+        wrapped = PAGE | {"markdown": "```markdown\n### Suivi\n```"}
+        self.assertEqual(validate_page(wrapped)["markdown"], "### Suivi")
+        nested = wrapped | {"markdown": "```markdown\n![[private]]\n```"}
+        self.assertEqual(validate_page(nested)["markdown"], "&#33;&#91;[private]]")
+
+    def test_preserves_fenced_sketch_as_literal_text(self):
+        page = PAGE | {"markdown": "### Sketch\n```mermaid\nA --> B\n```"}
+        self.assertEqual(validate_page(page)["markdown"], "### Sketch\n\n\n    A --> B")
+
+    def test_streamed_response_with_image_and_context(self):
+        provider = Ollama("qwen3-vl:8b-instruct", 10, "Transcribe", 8192)
+        payload = json.dumps(PAGE)
+        chunks = (payload[:12], payload[12:])
+        response = BytesIO(b"".join(
+            json.dumps({"message": {"content": chunk}}).encode() + b"\n"
+            for chunk in chunks
+        ))
+        with patch.object(provider.client, "open", return_value=response) as send:
+            self.assertEqual(provider.transcribe(b"image"), PAGE)
+        request = json.loads(send.call_args.args[0].data)
+        self.assertTrue(request["stream"])
+        self.assertEqual(request["options"]["num_ctx"], 8192)
+        self.assertEqual(request["messages"][1]["images"], ["aW1hZ2U="])

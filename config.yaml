@@ -1,0 +1,5 @@
+provider: ollama
+model: "qwen3-vl:8b-instruct"
+dpi: 250
+timeout_seconds: 180
+context_tokens: 8192
