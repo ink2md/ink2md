@@ -1,0 +1,209 @@
+import argparse
+from contextlib import closing
+from datetime import datetime
+from hashlib import sha256
+import json
+import logging
+import os
+from pathlib import Path
+import re
+import sqlite3
+import sys
+from tempfile import NamedTemporaryFile
+from time import time
+
+import pymupdf
+import yaml
+
+from processors.handwriting import Ollama
+from processors.markdown import build_note, validate_page
+from processors.pdf import read_pdf, render_inputs
+from processors.routing import AppleVision, transcribe_page
+from processors.state import changed_pages, fingerprint, initialize
+from ink2md.settings import app_directory, locations, setup
+
+
+ROOT = Path(__file__).resolve().parent
+LOG = logging.getLogger(__name__)
+
+
+def default_state_path() -> Path:
+    return app_directory() / "ink2md.sqlite3"
+
+
+def publish(path: Path, data: bytes) -> None:
+    """Publish complete content atomically, failing if the destination exists."""
+    with NamedTemporaryFile(dir=path.parent, delete=False) as staged:
+        temp = Path(staged.name)
+        try:
+            staged.write(data)
+            staged.flush()
+            os.link(temp, path)
+        finally:
+            temp.unlink()
+
+
+def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state: Path,
+                   *, auto=False, recognizer=None, title=None, notes_dir=None):
+    if source.suffix.lower() != ".pdf":
+        raise ValueError("The input must have a .pdf extension.")
+    notebook = source.stem
+    notes_dir = output / "Notes" if notes_dir is None else notes_dir
+    stem = re.sub(r"[^\w -]+", "-", notebook).strip(" -")[:80] or "Notebook"
+    identity = (str(source.resolve()), str(output.resolve()))
+    helper_hash = sha256(recognizer.executable.read_bytes()).hexdigest() if recognizer else None
+    settings = fingerprint((1, provider.model, provider.prompt, provider.context_tokens, helper_hash))
+    state.parent.mkdir(parents=True, exist_ok=True)
+
+    with closing(sqlite3.connect(state, timeout=30)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        initialize(db)
+        data, modified = read_pdf(source)
+        digest = sha256(data).hexdigest()
+        fallback = datetime.fromtimestamp(modified).date()
+        row = db.execute("SELECT pages FROM notebooks WHERE source = ? AND destination = ?",
+                         identity).fetchone()
+        saved = json.loads(row[0]) if row else []
+        revision = [digest, dpi, auto]
+        if isinstance(saved, dict) and saved["revision"] == revision:
+            return None
+        previous = saved["pages"] if isinstance(saved, dict) else saved
+        original = output / "Originals" / f"{stem}-{digest[:12]}.pdf"
+        legacy = output / "Notes" / f"{original.stem}.md"
+        has_legacy_note = row is None and legacy.is_file() and original.is_file() and (
+            original.read_bytes() == data
+        )
+        keys, numbers, pages = [], [], []
+        for number, key, png, strokes, changed in changed_pages(render_inputs(data, dpi, auto), previous):
+            keys.append(key)
+            if not changed or has_legacy_note:
+                continue
+            cached = db.execute("SELECT page FROM transcriptions WHERE settings = ? AND fingerprint = ?",
+                                (settings, key)).fetchone()
+            if cached:
+                page, route = validate_page(json.loads(cached[0])), "cache"
+            else:
+                LOG.info(json.dumps({"event": "transcribing_page", "page": number}))
+                page, route = transcribe_page(provider, recognizer, png, strokes)
+                db.execute("INSERT INTO transcriptions VALUES (?, ?, ?)", (settings, key, json.dumps(page)))
+            LOG.info(json.dumps({"event": "page_transcribed", "page": number, "route": route}))
+            numbers.append(number)
+            pages.append(page)
+
+        note = None
+        if pages:
+            label = re.sub(r"[^\w -]+", "-", title or "").strip(" -")[:60] or f"Update {fallback}"
+            name = f"{stem} - {label}"
+            note = notes_dir / f"{name}.md"
+            content = build_note(pages, label, fallback, digest, notebook=notebook,
+                                 short_title=title, page_numbers=numbers,
+                                 source_name=source.name).encode("utf-8")
+            note.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                publish(note, content)
+            except FileExistsError:
+                if note.is_symlink() or note.read_bytes() != content:
+                    note = note.with_name(f"{name}-{digest[:12]}.md")
+                    try:
+                        publish(note, content)
+                    except FileExistsError:
+                        if note.is_symlink() or note.read_bytes() != content:
+                            raise
+        record = {"revision": revision, "pages": keys}
+        db.execute("INSERT OR REPLACE INTO notebooks VALUES (?, ?, ?)", (*identity, json.dumps(record)))
+        return note
+
+
+def main(argv=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["setup"]:
+        return setup(argv[1:])
+    if argv[:1] == ["scan"]:
+        argv[0] = "--scan"
+    parser = argparse.ArgumentParser(
+        description="Convert QUADERNO PDFs to Obsidian Markdown.",
+        epilog="Use 'ink2md setup' to choose folders and 'ink2md scan' to process synced PDFs.",
+    )
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("pdf", type=Path, nargs="?")
+    inputs.add_argument("--scan", nargs="?", type=Path, const=True,
+                        help="Scan a folder recursively (default: configured source folder)")
+    parser.add_argument("--image-only", action="store_true", help="Use full-page Qwen transcription")
+    parser.add_argument("--config", type=Path, default=ROOT / "config.yaml")
+    parser.add_argument("--title", help="Short title to use in the filename and note")
+    destination = parser.add_mutually_exclusive_group()
+    destination.add_argument("--output-dir", type=Path, help="Write a local test preview instead of using a vault")
+    destination.add_argument("--vault", type=Path, help="Obsidian vault directory (default: Zettelkasten)")
+    args = parser.parse_args(argv)
+    if args.scan is not None and args.title is not None:
+        parser.error("--title requires a single PDF")
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    conversion_errors = (OSError, ValueError, RuntimeError, sqlite3.Error, yaml.YAMLError,
+                         pymupdf.FileDataError)
+    try:
+        source_folder, destination_folder, configured = locations()
+        config = yaml.safe_load(args.config.expanduser().read_text(encoding="utf-8"))
+        if not isinstance(config, dict) or config.get("provider") != "ollama":
+            raise ValueError("Set provider to ollama in the configuration.")
+        dpi, timeout, model = (config.get(key) for key in ("dpi", "timeout_seconds", "model"))
+        if type(dpi) is not int or not 72 <= dpi <= 400:
+            raise ValueError("dpi must be an integer between 72 and 400.")
+        if type(timeout) is not int or timeout <= 0 or not isinstance(model, str):
+            raise ValueError("Set a positive timeout_seconds and a local model name.")
+        context_tokens = config.get("context_tokens", 8192)
+        if type(context_tokens) is not int or context_tokens <= 0:
+            raise ValueError("Set context_tokens to a positive integer.")
+        if args.output_dir is not None:
+            output = args.output_dir.expanduser()
+            notes_dir = None
+        else:
+            notes_dir = (args.vault or destination_folder).expanduser().resolve()
+            if args.vault or not configured:
+                if not (notes_dir / ".obsidian").is_dir():
+                    raise ValueError(f"Expected an Obsidian vault at {notes_dir}. Run ink2md setup to choose a destination.")
+            if not notes_dir.is_dir():
+                raise ValueError(f"Markdown destination does not exist: {notes_dir}")
+            output = notes_dir / "QUADERNO"
+        prompt = (ROOT / "transcription.md").read_text(encoding="utf-8")
+        provider = Ollama(model, timeout, prompt, context_tokens)
+        helper = app_directory() / "quaderno-vision"
+        if not os.access(helper, os.X_OK):
+            helper = Path(sys.prefix) / "quaderno-vision"
+        auto = not args.image_only
+        recognizer = AppleVision(helper) if auto and os.access(helper, os.X_OK) else None
+        title = " ".join(args.title.split()) if args.title else None
+        if args.scan is None:
+            sources = [args.pdf.expanduser()]
+        else:
+            folder = source_folder if args.scan is True else args.scan.expanduser()
+            if not folder.is_dir():
+                raise ValueError(f"PDF folder does not exist: {folder}")
+            sources = sorted(path for path in folder.rglob("*")
+                             if path.suffix.lower() == ".pdf" and not path.is_symlink()
+                             and path.is_file()
+                             and not any(part.startswith(".") for part in path.relative_to(folder).parts))
+    except conversion_errors as error:
+        LOG.error(json.dumps({"event": "conversion_failed", "error": str(error)}))
+        return 1
+
+    failed = wrote_note = False
+    for source in sources:
+        try:
+            if args.scan is not None and time() - source.stat().st_mtime < 10:
+                LOG.info(json.dumps({"event": "pdf_deferred", "file": source.name}))
+                continue
+            note = convert_update(source, output, provider, dpi, default_state_path(),
+                                  auto=auto, recognizer=recognizer, title=title, notes_dir=notes_dir)
+            if note:
+                print(note, flush=True)
+                wrote_note = True
+        except conversion_errors as error:
+            LOG.error(json.dumps({"event": "conversion_failed", "file": source.name, "error": str(error)}))
+            failed = True
+    if not wrote_note and not failed:
+        print("No new or changed pages processed.")
+    return int(failed)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -6,22 +6,40 @@ Each page is routed independently. On blank or ruled templates with ink annotati
 
 ## Setup
 
-Use Python 3.9 or later and a running Ollama service. On macOS, `install.sh` builds the optional Apple Vision helper with the Swift compiler. Run it again if you installed the project before the helper was added.
+Use Python 3.9 or later, pipx, and a running local Ollama service. From the project directory, install the CLI and set up your folders.
 
 ```sh
-./install.sh
+pipx install .
 ollama pull qwen3-vl:8b-instruct
+ink2md setup
 ```
 
-The official QUADERNO PC App is installed and already syncs PDFs to `~/Quaderno Notes` on this Mac. The Fujitsu model number for the A5 Gen. 3C Color is `FMVDP53CA5`. Check the rear label to confirm the physical unit. The CLI accepts any finished PDF, including exports in the planned `~/QUADERNO/Inbox`. [Fujitsu support](https://sdmgr.fmworld.net/digital-paper/support/) · [Ollama model](https://ollama.com/library/qwen3-vl:8b-instruct)
+Setup asks for the existing folder where the QUADERNO PC App syncs your PDFs and
+the existing folder where you want new Markdown notes. You can run setup again
+to change either path, or supply both paths directly.
+
+```sh
+ink2md setup --source "$HOME/Quaderno Notes" --destination "/path/to/your/vault"
+```
+
+The defaults are `~/Quaderno Notes` and the iCloud `Zettelkasten` vault. If those
+paths already work for you, you can run `ink2md scan` immediately. On macOS,
+setup also builds the optional Apple Vision helper if Swift is available.
 
 ## Convert
 
 ```sh
-.venv/bin/python main.py "/path/to/QUADERNO export.pdf"
+ink2md "/path/to/QUADERNO export.pdf"
 ```
 
-By default, the CLI writes Markdown directly to the Zettelkasten vault. To test locally, pass `--output-dir output` and review the result in `output/Notes/`. The first run includes all pages. Later runs against the same source path and destination include new and edited pages, numbered as they appear in the synced PDF. Moving or removing pages alone creates no note. An existing note and PDF copy for the exact initial version can serve as the first baseline.
+After the QUADERNO PC App finishes syncing, run `ink2md scan`
+to process all PDFs under the configured source folder, including subfolders. Pass
+a folder after `scan` to scan a different location. On the first scan, previously unseen
+PDFs are imported in full. Subsequent scans skip unchanged PDFs and process only
+new or edited pages in changed files. Files modified in the last ten seconds are
+deferred until the next scan. The command exits when the scan finishes.
+
+The CLI writes Markdown directly to the configured destination. To test locally, run `ink2md scan --output-dir output` and review the result in `output/Notes/`. Moving or removing pages alone creates no note. An existing note and PDF copy for the exact initial version can serve as the first baseline.
 
 Each update uses the notebook name as its first tag, followed by topical tags. The Markdown title combines the notebook name with a short title based on the changed pages. Filenames default to `Notebook - Update YYYY-MM-DD.md`. Pass `--title "Planning decisions"` to set the short title in both places. A collision with an existing filename adds a source hash suffix. The frontmatter includes the full source hash and uses a single distinct written date when available, falling back to the PDF's modification date. Existing notes are preserved.
 
@@ -29,11 +47,16 @@ The local database at `~/Library/Application Support/ink2md/ink2md.sqlite3` stor
 
 Use `--vault` to select a different Obsidian vault. The CLI writes Markdown at the vault root, reads PDFs from their source location, and leaves the vault attachments folder available for embedded assets.
 
-Tune the model, DPI, context size, or timeout in `config.yaml`, or pass another file with `--config`. Select an installed local vision model. The 8,192-token context gives the default 250 DPI scan room for image tokens and transcription. Keep the PDF fully synchronized before invoking the CLI. The reader detects changes during the snapshot, and files are published only after every page has passed validation.
+To tune the model, DPI, context size, or timeout, copy `ink2md/config.yaml` and
+pass your edited file with `--config`. Select an installed local vision model.
+The 8,192-token context gives the default 250 DPI scan room for image tokens and
+transcription. The reader detects changes during the snapshot, and files are
+published only after every page has passed validation.
 
 ## Development
 
 ```sh
+./install.sh
 .venv/bin/python -m unittest discover -s tests -v
 ```
 

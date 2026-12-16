@@ -1,6 +1,8 @@
 from io import BytesIO
 import json
+import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -8,7 +10,8 @@ from unittest.mock import patch
 import pymupdf
 import yaml
 
-from main import convert_update
+from ink2md.cli import convert_update, main
+from ink2md.settings import locations, setup
 from processors.handwriting import Ollama
 from processors.markdown import validate_page
 
@@ -27,6 +30,54 @@ class AnnotatedPageProvider:
 
 
 class ConversionTest(unittest.TestCase):
+    def test_setup_saves_scan_source_and_markdown_destination(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "Synced PDFs"
+            destination = root / "My notes"
+            source.mkdir()
+            destination.mkdir()
+            with patch("ink2md.settings.app_directory", return_value=root / "settings"), \
+                    patch("ink2md.settings.shutil.which", return_value=None):
+                self.assertEqual(setup(["--source", str(source), "--destination", str(destination)]), 0)
+                self.assertEqual(locations(), (source.resolve(), destination.resolve(), True))
+                with patch("ink2md.cli.convert_update") as convert:
+                    pdf = source / "Notebook.pdf"
+                    pdf.touch()
+                    os.utime(pdf, (100, 100))
+                    convert.return_value = None
+                    self.assertEqual(main(["scan"]), 0)
+                    self.assertEqual(convert.call_args.args[0], pdf.resolve())
+                    self.assertEqual(convert.call_args.kwargs["notes_dir"], destination.resolve())
+
+    def test_scan_processes_new_and_updated_pdfs(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / "synced"
+            folder.mkdir()
+            provider = Ollama("local", 10, "transcribe", 8192)
+
+            def save(name, text):
+                path = folder / name
+                with pymupdf.open() as document:
+                    document.new_page().insert_text((72, 72), text)
+                    document.save(path)
+                os.utime(path, (100, 100))
+
+            save("one.pdf", "First notebook")
+            save("two.PDF", "Second notebook")
+            args = ["main.py", "--scan", str(folder), "--output-dir", str(root / "preview")]
+            with patch.object(sys, "argv", args), patch("ink2md.cli.Ollama", return_value=provider), \
+                    patch("ink2md.cli.default_state_path", return_value=root / "state.sqlite3"), \
+                    patch.object(provider, "transcribe", return_value=PAGE) as transcribe:
+                self.assertEqual(main(), 0)
+                self.assertEqual(transcribe.call_count, 2)
+                self.assertEqual(main(), 0)
+                self.assertEqual(transcribe.call_count, 2)
+                save("one.pdf", "Edited first notebook")
+                self.assertEqual(main(), 0)
+                self.assertEqual(transcribe.call_count, 3)
+
     def test_notebook_updates_reuse_transcriptions_and_preserve_existing_notes(self):
         class Provider:
             model, prompt, context_tokens = "local", "transcribe", 8192
