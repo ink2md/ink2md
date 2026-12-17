@@ -1,0 +1,13 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--fix, --no-unsafe-fixes]
+      - id: ruff-format
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: bf6d1792b8bc7f6cc93f10cc27735a4cb0c38e47  # v0.50.1
+    hooks:
+      - id: markdownlint
+        args: [--fix]
+        exclude: ^ink2md/transcription\.md$

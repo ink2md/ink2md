@@ -25,3 +25,5 @@ figure-edit.yaml
 *.pem
 *.key
 .DS_Store
+
+.ruff_cache/

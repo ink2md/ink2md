@@ -42,7 +42,7 @@ active rulesets for `main`:
 
 - Block force pushes and deletion with no bypass.
 - Require PRs, one code owner review, dismissal of stale approvals, resolved
-  discussions and passing GitHub Actions checks `macos (3.9)`, `macos (3.12)`
+  discussions and passing GitHub Actions checks `quality`, `macos (3.9)`, `macos (3.12)`
   and `ink2md/contributions`. Allow only the sole owner to bypass this second
   ruleset for direct work. Revisit bypass permissions before adding admins.
 

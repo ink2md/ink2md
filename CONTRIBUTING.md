@@ -21,7 +21,7 @@ before making a large change. See [SECURITY.md](SECURITY.md) for private reports
 
 ## Owner review
 
-Review the linked issue, diff, actual authors and CLA records. After both
+Review the linked issue, diff, actual authors and CLA records. After the quality check and both
 macOS jobs pass, post a separate comment on the PR in the form
 `/approve #123 FULL_COMMIT_SHA`. Replace the number with the linked issue
 and the SHA with the latest 40-character PR head commit ID. This confirms
@@ -35,6 +35,29 @@ failed status means wait. Check the exact PR manually before merging since
 commit statuses can be shared across PRs with the same head. Git metadata
 alone cannot verify authorship or authority. Keep repository write access
 restricted to the owner. Owner-only changes can go directly to main.
+
+## Formatting before a pull request
+
+Use Python 3.12 and Node.js 22 for development tooling. After running
+`./install.sh`, set up the hooks once per checkout. They download pinned
+versions of Ruff and markdownlint into isolated environments.
+
+```sh
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/pre-commit install --install-hooks
+.venv/bin/pre-commit run --all-files
+```
+
+On each commit, Ruff sorts imports, fixes safe lint findings and formats
+staged Python files. Markdownlint fixes supported documentation issues.
+The model prompt is excluded. Editors with EditorConfig support also apply
+the indentation and line-ending settings in `.editorconfig`.
+
+If a hook changes a file, inspect `git diff`, stage the intended changes
+and commit again. Resolve any remaining diagnostics manually. The `quality`
+job runs the same hooks on all tracked files on pushes and pull requests.
+It fails if files need fixes and never pushes changes to contributors.
+For a fork, install hooks locally or enable Actions there for pre-PR checks.
 
 ## Local checks
 
