@@ -28,3 +28,16 @@ maintained older release branches.
   software and vault plugins may share these files independently. Review
   generated Markdown and figures before sharing. Logs can include filenames
   and paths. Redact them before reporting issues.
+
+## Automated checks
+
+The Security workflow scans Git history with Gitleaks and checks resolved
+Python requirements and the Markdown tool lockfile on pushes, pull requests
+and a weekly schedule. Findings require review. Keep credentials out of
+commits and rotate any exposed secret immediately. Dependabot checks for
+weekly updates to Python packages, npm dependencies and GitHub Actions.
+
+The Markdown tool has an explicit KaTeX override because the upstream math
+extension requests an affected version. Recheck the override when upgrading
+markdownlint. Separately update local installers, optional MFLUX environments
+and downloaded models. CI cannot inspect those local installations.

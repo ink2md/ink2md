@@ -5,9 +5,11 @@ repos:
       - id: ruff-check
         args: [--fix, --no-unsafe-fixes]
       - id: ruff-format
-  - repo: https://github.com/igorshubovych/markdownlint-cli
-    rev: bf6d1792b8bc7f6cc93f10cc27735a4cb0c38e47  # v0.50.1
+  - repo: local
     hooks:
       - id: markdownlint
-        args: [--fix]
+        name: markdownlint
+        language: system
+        entry: node tools/markdown/node_modules/markdownlint-cli/markdownlint.js --fix
+        types: [markdown]
         exclude: ^ink2md/transcription\.md$

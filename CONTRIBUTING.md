@@ -38,12 +38,13 @@ restricted to the owner. Owner-only changes can go directly to main.
 
 ## Formatting before a pull request
 
-Use Python 3.12 and Node.js 22 for development tooling. After running
-`./install.sh`, set up the hooks once per checkout. They download pinned
-versions of Ruff and markdownlint into isolated environments.
+Use Python 3.12 and Node.js 22.22.2 or a supported newer LTS for development tooling. After running
+`./install.sh`, set up the hooks once per checkout. Ruff uses a pre-commit environment.
+Run the npm command again whenever the Markdown lockfile changes.
 
 ```sh
 .venv/bin/python -m pip install -r requirements-dev.txt
+npm ci --ignore-scripts --prefix tools/markdown
 .venv/bin/pre-commit install --install-hooks
 .venv/bin/pre-commit run --all-files
 ```
