@@ -1,6 +1,6 @@
+import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
-import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,10 +17,16 @@ class ContributionTests(unittest.TestCase):
     def setUp(self):
         self.sha = "a" * 40
         self.pr = {"user": {"id": 10}, "head": {"sha": self.sha}, "commits": 1}
-        self.commit = {"author": {"id": 11, "type": "User"}, "sha": self.sha,
-                       "commit": {"message": "Fix"}}
-        self.comments = [comment(10, review.CLA), comment(11, review.CLA),
-                         comment(review.OWNER, "/approve #42 " + self.sha)]
+        self.commit = {
+            "author": {"id": 11, "type": "User"},
+            "sha": self.sha,
+            "commit": {"message": "Fix"},
+        }
+        self.comments = [
+            comment(10, review.CLA),
+            comment(11, review.CLA),
+            comment(review.OWNER, "/approve #42 " + self.sha),
+        ]
 
     def check(self):
         return review.evaluate(self.pr, [self.commit], self.comments, {"number": 42})

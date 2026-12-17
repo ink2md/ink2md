@@ -1,9 +1,9 @@
 import argparse
 import json
-from pathlib import Path
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 import yaml
@@ -53,7 +53,10 @@ def choose_figure_settings(args, saved, interactive):
     supplied = {key: value for key, value in options.items() if value is not None}
     if interactive:
         default = "keep" if saved else "skip"
-        choice = input(f"Figure editing (configure, keep, skip) [{default}]: ").strip().lower() or default
+        choice = (
+            input(f"Figure editing (configure, keep, skip) [{default}]: ").strip().lower()
+            or default
+        )
         if choice == "skip":
             return None
         if choice == "keep":
@@ -79,23 +82,35 @@ def choose_figure_settings(args, saved, interactive):
         for key, label in labels.items():
             config[key] = input(f"{label} [{config[key]}]: ").strip() or config[key]
     editor = FigureEditor.from_config(config, Path.cwd())
-    return {"executable": str(editor.executable), "model_dir": str(editor.model), "base_model": editor.base_model}
+    return {
+        "executable": str(editor.executable),
+        "model_dir": str(editor.model),
+        "base_model": editor.base_model,
+    }
 
 
 def setup(argv) -> int:
-    parser = argparse.ArgumentParser(prog="ink2md setup", description="Choose folders and local models.")
+    parser = argparse.ArgumentParser(
+        prog="ink2md setup", description="Choose folders and local models."
+    )
     parser.add_argument("--source", type=Path, help="Folder containing synced PDFs")
     parser.add_argument("--destination", type=Path, help="Existing folder for new Markdown notes")
     parser.add_argument("--model", help="Name of an installed local Ollama vision model")
     parser.add_argument("--figure-editor", help="Path to the MFLUX FLUX.2 editor executable")
     parser.add_argument("--figure-model-dir", help="Path to a downloaded FLUX checkpoint")
-    parser.add_argument("--figure-base-model", choices=BASE_MODELS, help="Base model for the checkpoint")
-    parser.add_argument("--no-figure-edit", action="store_true", help="Disable the saved figure editor")
+    parser.add_argument(
+        "--figure-base-model", choices=BASE_MODELS, help="Base model for the checkpoint"
+    )
+    parser.add_argument(
+        "--no-figure-edit", action="store_true", help="Disable the saved figure editor"
+    )
     args = parser.parse_args(argv)
     if (args.source is None) != (args.destination is None):
         parser.error("Provide both --source and --destination, or run interactive setup.")
-    figure_flags = any(value is not None for value in
-                       (args.figure_editor, args.figure_model_dir, args.figure_base_model))
+    figure_flags = any(
+        value is not None
+        for value in (args.figure_editor, args.figure_model_dir, args.figure_base_model)
+    )
     if args.no_figure_edit and figure_flags:
         parser.error("--no-figure-edit cannot be combined with figure editor settings.")
     interactive = not (args.source or args.model is not None or figure_flags or args.no_figure_edit)
@@ -106,13 +121,19 @@ def setup(argv) -> int:
         except ValueError:
             default_source, default_destination = default_locations()
             saved_model = saved_figure = None
-        bundled = yaml.safe_load(Path(__file__).with_name("config.yaml").read_text(encoding="utf-8"))
+        bundled = yaml.safe_load(
+            Path(__file__).with_name("config.yaml").read_text(encoding="utf-8")
+        )
         default_model = saved_model or bundled["model"]
         model = args.model.strip() if args.model is not None else default_model
         if interactive:
-            source = Path(input(f"Synced PDF folder [{default_source}]: ").strip() or default_source)
-            destination = Path(input(f"Markdown destination [{default_destination}]: ").strip()
-                               or default_destination)
+            source = Path(
+                input(f"Synced PDF folder [{default_source}]: ").strip() or default_source
+            )
+            destination = Path(
+                input(f"Markdown destination [{default_destination}]: ").strip()
+                or default_destination
+            )
             model = input(f"Local Ollama vision model [{default_model}]: ").strip() or default_model
         elif source is None:
             source, destination = default_source, default_destination
@@ -144,12 +165,21 @@ def setup(argv) -> int:
         try:
             with TemporaryDirectory(dir=directory) as work:
                 helper = Path(work) / "quaderno-vision"
-                subprocess.run([compiler, str(Path(__file__).with_name("vision.swift")), "-o", str(helper)],
-                               check=True, capture_output=True, timeout=60)
+                subprocess.run(
+                    [compiler, str(Path(__file__).with_name("vision.swift")), "-o", str(helper)],
+                    check=True,
+                    capture_output=True,
+                    timeout=60,
+                )
                 helper.replace(directory / helper.name)
         except (OSError, subprocess.SubprocessError):
-            print("Apple Vision helper unavailable. Image transcription will be used.", file=sys.stderr)
-    print(f"Saved source: {source}\nSaved destination: {destination}\nSaved Ollama model: {model}"
-          + ("\nSaved FLUX model: " + figure_edit["base_model"] if figure_edit else "")
-          + "\nRun ink2md scan after syncing.")
+            print(
+                "Apple Vision helper unavailable. Image transcription will be used.",
+                file=sys.stderr,
+            )
+    print(
+        f"Saved source: {source}\nSaved destination: {destination}\nSaved Ollama model: {model}"
+        + ("\nSaved FLUX model: " + figure_edit["base_model"] if figure_edit else "")
+        + "\nRun ink2md scan after syncing."
+    )
     return 0

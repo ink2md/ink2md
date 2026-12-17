@@ -1,7 +1,7 @@
 import json
-from pathlib import Path
 import re
 import subprocess
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from processors.markdown import validate_page
@@ -16,7 +16,10 @@ class AppleVision:
             image = Path(temporary) / "page.png"
             image.write_bytes(png)
             result = subprocess.run(
-                [str(self.executable), str(image)], check=True, capture_output=True, timeout=60,
+                [str(self.executable), str(image)],
+                check=True,
+                capture_output=True,
+                timeout=60,
             )
         return json.loads(result.stdout)
 

@@ -13,12 +13,14 @@ class RoutingTest(unittest.TestCase):
             page = document.new_page(width=200, height=240)
             for y in range(20, 240, 20):
                 page.draw_line((0, y), (200, y), width=0.3)
-            page.add_ink_annot([
-                [(20, 35), (24, 43), (30, 35)],
-                [(35, 35), (40, 43), (45, 37)],
-                [(40, 100), (120, 100), (120, 160)],
-                [(120, 160), (40, 180)],
-            ])
+            page.add_ink_annot(
+                [
+                    [(20, 35), (24, 43), (30, 35)],
+                    [(35, 35), (40, 43), (45, 37)],
+                    [(40, 100), (120, 100), (120, 160)],
+                    [(120, 160), (40, 180)],
+                ]
+            )
             _, _, parts = next(render_updates(document.tobytes(), 72, auto=True))
         paragraph, figure = [pymupdf.Pixmap(image) for _, image in parts]
         self.assertLess(paragraph.height, 100)
@@ -47,7 +49,9 @@ class RoutingTest(unittest.TestCase):
         provider.format_text.return_value = page
         provider.transcribe.return_value = page
         strokes = (((0.2, 0.15), (0.3, 0.15)),)
-        self.assertEqual(transcribe_page(provider, ocr, b"image", strokes), (page, "apple_vision_text"))
+        self.assertEqual(
+            transcribe_page(provider, ocr, b"image", strokes), (page, "apple_vision_text")
+        )
         provider.format_text.assert_called_once_with("Plan next week")
         provider.transcribe.assert_not_called()
 

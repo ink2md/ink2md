@@ -1,10 +1,9 @@
-from datetime import date
 import re
+from datetime import date
 from string import punctuation
 from urllib.parse import quote
 
 import yaml
-
 
 ACTIVE_MARKUP = re.compile(
     r"<\s*/?[a-z][a-z0-9-]*(?:\s+[^<>]*?)?\s*/?>"
@@ -49,8 +48,12 @@ def assemble_page(parts, number):
     """Combine validated text and internally generated figure paths in reading order."""
     transcriptions = [part for part in parts if isinstance(part, dict)]
     dates = {part["date"] for part in transcriptions if part["date"]}
-    markdown = [part["markdown"].strip() if isinstance(part, dict)
-                else f"![{part[0]} from page {number}]({quote(part[1])})" for part in parts]
+    markdown = [
+        part["markdown"].strip()
+        if isinstance(part, dict)
+        else f"![{part[0]} from page {number}]({quote(part[1])})"
+        for part in parts
+    ]
     return {
         "title": next((part["title"] for part in transcriptions if part["title"].strip()), ""),
         "date": dates.pop() if len(dates) == 1 else "",
@@ -59,10 +62,20 @@ def assemble_page(parts, number):
     }
 
 
-def build_note(pages: list[dict], stem: str, fallback: date, digest: str,
-               *, notebook=None, short_title=None, page_numbers=None, source_name=None) -> str:
-    title = short_title or next((" ".join(p["title"].split())[:100] for p in pages
-                                 if p["title"].strip()), stem)
+def build_note(
+    pages: list[dict],
+    stem: str,
+    fallback: date,
+    digest: str,
+    *,
+    notebook=None,
+    short_title=None,
+    page_numbers=None,
+    source_name=None,
+) -> str:
+    title = short_title or next(
+        (" ".join(p["title"].split())[:100] for p in pages if p["title"].strip()), stem
+    )
     if notebook:
         title = f"{notebook} - {title}"
     dates = {p["date"] for p in pages if p["date"]}
@@ -84,7 +97,9 @@ def build_note(pages: list[dict], stem: str, fallback: date, digest: str,
         metadata["source_pdf"] = source_name
         metadata["source_pages"] = page_numbers
     frontmatter = yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False).rstrip()
-    heading = "".join("\\" + character if character in punctuation else character for character in title)
+    heading = "".join(
+        "\\" + character if character in punctuation else character for character in title
+    )
     sections = []
     for number, page in zip(page_numbers or range(1, len(pages) + 1), pages):
         body = page["markdown"].rstrip()

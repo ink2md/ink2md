@@ -3,14 +3,13 @@ import errno
 import json
 import logging
 import os
+import subprocess
+import time
 from pathlib import Path
 from shutil import which
 from socket import timeout as SocketTimeout
-import subprocess
-import time
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
-
 
 ADDRESS = "127.0.0.1:11434"
 BASE_URL = f"http://{ADDRESS}"
@@ -19,7 +18,12 @@ LOG = logging.getLogger(__name__)
 
 
 def validate_model(model: str) -> None:
-    if not model or any(character.isspace() for character in model) or "cloud" in model.lower() or "/" in model:
+    if (
+        not model
+        or any(character.isspace() for character in model)
+        or "cloud" in model.lower()
+        or "/" in model
+    ):
         raise ValueError("Use an installed local Ollama model, such as qwen3-vl:8b-instruct.")
 
 
@@ -63,8 +67,11 @@ class Ollama:
                 raise ValueError("Install Ollama to start the local transcription server.")
             LOG.info(json.dumps({"event": "starting_ollama"}))
             process = subprocess.Popen(
-                [executable, "serve"], env=dict(os.environ, OLLAMA_HOST=ADDRESS),
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                [executable, "serve"],
+                env=dict(os.environ, OLLAMA_HOST=ADDRESS),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
                 start_new_session=True,
             )
             deadline = time.monotonic() + 15
@@ -80,10 +87,14 @@ class Ollama:
         self.ready = True
 
     def transcribe(self, png: bytes) -> dict:
-        return self._request(self.prompt, {
-            "role": "user", "content": "Transcribe this page.",
-            "images": [base64.b64encode(png).decode("ascii")],
-        })
+        return self._request(
+            self.prompt,
+            {
+                "role": "user",
+                "content": "Transcribe this page.",
+                "images": [base64.b64encode(png).decode("ascii")],
+            },
+        )
 
     def format_text(self, text: str) -> dict:
         prompt = (
@@ -99,30 +110,33 @@ class Ollama:
         request = Request(
             f"{BASE_URL}/api/chat",
             headers={"Content-Type": "application/json"},
-            data=json.dumps({
-                "model": self.model,
-                "stream": True,
-                "options": {
-                    "temperature": 0.1,
-                    "num_ctx": self.context_tokens,
-                    "repeat_penalty": 1.15,
-                    "repeat_last_n": 256,
-                },
-                "format": {
-                    "type": "object",
-                    "properties": {
-                        "title": {"type": "string"},
-                        "date": {"type": "string"},
-                        "tags": {"type": "array", "items": {"type": "string"}},
-                        "markdown": {"type": "string"},
+            data=json.dumps(
+                {
+                    "model": self.model,
+                    "stream": True,
+                    "options": {
+                        "temperature": 0.1,
+                        "num_ctx": self.context_tokens,
+                        "repeat_penalty": 1.15,
+                        "repeat_last_n": 256,
                     },
-                    "required": ["title", "date", "tags", "markdown"],
-                    "additionalProperties": False,
-                },
-                "messages": [
-                    {"role": "system", "content": prompt}, message,
-                ],
-            }).encode(),
+                    "format": {
+                        "type": "object",
+                        "properties": {
+                            "title": {"type": "string"},
+                            "date": {"type": "string"},
+                            "tags": {"type": "array", "items": {"type": "string"}},
+                            "markdown": {"type": "string"},
+                        },
+                        "required": ["title", "date", "tags", "markdown"],
+                        "additionalProperties": False,
+                    },
+                    "messages": [
+                        {"role": "system", "content": prompt},
+                        message,
+                    ],
+                }
+            ).encode(),
         )
         for attempt in range(3):
             self._ensure_server()
@@ -143,14 +157,21 @@ class Ollama:
                 raise ValueError("Ollama ended before returning a complete transcription.")
             except HTTPError as error:
                 if error.code == 404:
-                    raise ValueError(f"Local Ollama model unavailable. Run ollama pull {self.model}.") from error
+                    raise ValueError(
+                        f"Local Ollama model unavailable. Run ollama pull {self.model}."
+                    ) from error
                 if error.code not in {408, 429, 500, 502, 503, 504} or attempt == 2:
                     raise ValueError(f"Ollama returned HTTP {error.code}.") from error
             except (URLError, TimeoutError, SocketTimeout) as error:
-                if isinstance(error, URLError) and getattr(error.reason, "errno", None) == errno.ECONNREFUSED:
+                if (
+                    isinstance(error, URLError)
+                    and getattr(error.reason, "errno", None) == errno.ECONNREFUSED
+                ):
                     self.ready = False
                 if attempt == 2:
-                    raise ValueError("Local Ollama is unreachable or timed out on port 11434.") from error
+                    raise ValueError(
+                        "Local Ollama is unreachable or timed out on port 11434."
+                    ) from error
             except (KeyError, TypeError, AttributeError, json.JSONDecodeError) as error:
                 raise ValueError("Ollama returned an invalid transcription response.") from error
-            time.sleep(2 ** attempt)
+            time.sleep(2**attempt)

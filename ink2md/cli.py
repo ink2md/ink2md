@@ -1,28 +1,27 @@
 import argparse
-from contextlib import closing
-from datetime import datetime
-from hashlib import sha256
 import json
 import logging
 import os
-from pathlib import Path
 import re
 import sqlite3
 import sys
+from contextlib import closing
+from datetime import datetime
+from hashlib import sha256
+from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import time
 
 import pymupdf
 import yaml
 
-from processors.handwriting import Ollama
+from ink2md.settings import app_directory, load_settings, setup
 from processors.figure_edit import FigureEditor
+from processors.handwriting import Ollama
 from processors.markdown import assemble_page, build_note, validate_page
 from processors.pdf import read_pdf, render_updates
 from processors.routing import AppleVision, transcribe_page
 from processors.state import changed_pages, fingerprint, initialize
-from ink2md.settings import app_directory, load_settings, setup
-
 
 ROOT = Path(__file__).resolve().parent
 LOG = logging.getLogger(__name__)
@@ -45,8 +44,9 @@ def publish(path: Path, data: bytes) -> None:
 
 
 def cached_transcription(db, settings, provider, recognizer, png, strokes, key, number):
-    cached = db.execute("SELECT page FROM transcriptions WHERE settings = ? AND fingerprint = ?",
-                        (settings, key)).fetchone()
+    cached = db.execute(
+        "SELECT page FROM transcriptions WHERE settings = ? AND fingerprint = ?", (settings, key)
+    ).fetchone()
     if cached:
         page, route = validate_page(json.loads(cached[0])), "cache"
     else:
@@ -61,8 +61,9 @@ def figure_attachments(db, editor, edited_only, png, image_hash, attachments, no
     images = [] if edited_only else [("Figure", "figure", png)]
     if editor:
         key = (editor.cache_key, image_hash)
-        row = db.execute("SELECT png FROM figure_edits WHERE settings = ? AND fingerprint = ?",
-                         key).fetchone()
+        row = db.execute(
+            "SELECT png FROM figure_edits WHERE settings = ? AND fingerprint = ?", key
+        ).fetchone()
         if row:
             edited = row[0]
         else:
@@ -78,9 +79,21 @@ def figure_attachments(db, editor, edited_only, png, image_hash, attachments, no
     return parts
 
 
-def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state: Path,
-                   *, auto=False, recognizer=None, title=None, notes_dir=None,
-                   editor=None, edited_only=False, reprocess=False):
+def convert_update(
+    source: Path,
+    output: Path,
+    provider: Ollama,
+    dpi: int,
+    state: Path,
+    *,
+    auto=False,
+    recognizer=None,
+    title=None,
+    notes_dir=None,
+    editor=None,
+    edited_only=False,
+    reprocess=False,
+):
     if source.suffix.lower() != ".pdf":
         raise ValueError("The input must have a .pdf extension.")
     if edited_only and editor is None:
@@ -91,7 +104,9 @@ def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state
     stem = re.sub(r"[^\w -]+", "-", notebook).strip(" -")[:80] or "Notebook"
     identity = (str(source.resolve()), str(output.resolve()))
     helper_hash = sha256(recognizer.executable.read_bytes()).hexdigest() if recognizer else None
-    settings = fingerprint((1, provider.model, provider.prompt, provider.context_tokens, helper_hash))
+    settings = fingerprint(
+        (1, provider.model, provider.prompt, provider.context_tokens, helper_hash)
+    )
     state.parent.mkdir(parents=True, exist_ok=True)
 
     with closing(sqlite3.connect(state, timeout=30)) as db, db:
@@ -100,8 +115,9 @@ def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state
         data, modified = read_pdf(source)
         digest = sha256(data).hexdigest()
         fallback = datetime.fromtimestamp(modified).date()
-        row = db.execute("SELECT pages FROM notebooks WHERE source = ? AND destination = ?",
-                         identity).fetchone()
+        row = db.execute(
+            "SELECT pages FROM notebooks WHERE source = ? AND destination = ?", identity
+        ).fetchone()
         saved = json.loads(row[0]) if row and not reprocess else []
         revision = [digest, dpi, auto]
         if isinstance(saved, dict) and saved["revision"] == revision:
@@ -109,12 +125,18 @@ def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state
         previous = saved["pages"] if isinstance(saved, dict) else saved
         original = output / "Originals" / f"{stem}-{digest[:12]}.pdf"
         legacy = output / "Notes" / f"{original.stem}.md"
-        has_legacy_note = not reprocess and row is None and legacy.is_file() and original.is_file() and (
-            original.read_bytes() == data
+        has_legacy_note = (
+            not reprocess
+            and row is None
+            and legacy.is_file()
+            and original.is_file()
+            and (original.read_bytes() == data)
         )
         keys, numbers, pages = [], [], []
         pending_assets = {}
-        for number, png, strokes, layout, key, changed in changed_pages(render_updates(data, dpi, auto), previous):
+        for number, png, strokes, layout, key, changed in changed_pages(
+            render_updates(data, dpi, auto), previous
+        ):
             keys.append(key)
             if not changed or has_legacy_note:
                 continue
@@ -123,14 +145,36 @@ def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state
                 for is_figure, image in layout:
                     image_hash = sha256(image).hexdigest()
                     if is_figure:
-                        parts.extend(figure_attachments(db, editor, edited_only, image, image_hash,
-                                                        attachments, notes_dir, pending_assets))
+                        parts.extend(
+                            figure_attachments(
+                                db,
+                                editor,
+                                edited_only,
+                                image,
+                                image_hash,
+                                attachments,
+                                notes_dir,
+                                pending_assets,
+                            )
+                        )
                     else:
-                        parts.append(cached_transcription(db, settings, provider, None, image, (),
-                                                          fingerprint((image_hash, ())), number))
+                        parts.append(
+                            cached_transcription(
+                                db,
+                                settings,
+                                provider,
+                                None,
+                                image,
+                                (),
+                                fingerprint((image_hash, ())),
+                                number,
+                            )
+                        )
                 page = assemble_page(parts, number)
             else:
-                page = cached_transcription(db, settings, provider, recognizer, png, strokes, key, number)
+                page = cached_transcription(
+                    db, settings, provider, recognizer, png, strokes, key, number
+                )
             numbers.append(number)
             pages.append(page)
 
@@ -139,9 +183,16 @@ def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state
             label = re.sub(r"[^\w -]+", "-", title or "").strip(" -")[:60] or f"Update {fallback}"
             name = f"{stem} - {label}"
             note = notes_dir / f"{name}.md"
-            content = build_note(pages, label, fallback, digest, notebook=notebook,
-                                 short_title=title, page_numbers=numbers,
-                                 source_name=source.name).encode("utf-8")
+            content = build_note(
+                pages,
+                label,
+                fallback,
+                digest,
+                notebook=notebook,
+                short_title=title,
+                page_numbers=numbers,
+                source_name=source.name,
+            ).encode("utf-8")
             for asset, figure in pending_assets.items():
                 asset.parent.mkdir(parents=True, exist_ok=True)
                 try:
@@ -161,7 +212,9 @@ def convert_update(source: Path, output: Path, provider: Ollama, dpi: int, state
                         if note.is_symlink() or note.read_bytes() != content:
                             raise
         record = {"revision": revision, "pages": keys}
-        db.execute("INSERT OR REPLACE INTO notebooks VALUES (?, ?, ?)", (*identity, json.dumps(record)))
+        db.execute(
+            "INSERT OR REPLACE INTO notebooks VALUES (?, ?, ?)", (*identity, json.dumps(record))
+        )
         return note
 
 
@@ -177,25 +230,48 @@ def main(argv=None) -> int:
     )
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("pdf", type=Path, nargs="?")
-    inputs.add_argument("--scan", nargs="?", type=Path, const=True,
-                        help="Scan a folder recursively (default: configured source folder)")
+    inputs.add_argument(
+        "--scan",
+        nargs="?",
+        type=Path,
+        const=True,
+        help="Scan a folder recursively (default: configured source folder)",
+    )
     image_options = parser.add_mutually_exclusive_group()
-    image_options.add_argument("--image-only", action="store_true", help="Use full-page Qwen transcription")
-    image_options.add_argument("--edit-figures", action="store_true", help="Save only edited figure attachments")
+    image_options.add_argument(
+        "--image-only", action="store_true", help="Use full-page Qwen transcription"
+    )
+    image_options.add_argument(
+        "--edit-figures", action="store_true", help="Save only edited figure attachments"
+    )
     parser.add_argument("--config", type=Path, help="Run with a custom YAML config")
-    parser.add_argument("--reprocess", action="store_true", help="Rebuild all pages of one PDF, preserving existing notes")
+    parser.add_argument(
+        "--reprocess",
+        action="store_true",
+        help="Rebuild all pages of one PDF, preserving existing notes",
+    )
     parser.add_argument("--title", help="Short title to use in the filename and note")
     destination = parser.add_mutually_exclusive_group()
-    destination.add_argument("--output-dir", type=Path, help="Write a local test preview instead of using a vault")
-    destination.add_argument("--vault", type=Path, help="Obsidian vault directory (default: Zettelkasten)")
+    destination.add_argument(
+        "--output-dir", type=Path, help="Write a local test preview instead of using a vault"
+    )
+    destination.add_argument(
+        "--vault", type=Path, help="Obsidian vault directory (default: Zettelkasten)"
+    )
     args = parser.parse_args(argv)
     if args.scan is not None and args.reprocess:
         parser.error("--reprocess requires a single PDF")
     if args.scan is not None and args.title is not None:
         parser.error("--title requires a single PDF")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    conversion_errors = (OSError, ValueError, RuntimeError, sqlite3.Error, yaml.YAMLError,
-                         pymupdf.FileDataError)
+    conversion_errors = (
+        OSError,
+        ValueError,
+        RuntimeError,
+        sqlite3.Error,
+        yaml.YAMLError,
+        pymupdf.FileDataError,
+    )
     try:
         source_folder, destination_folder, configured, saved_model, saved_figure = load_settings()
         config_path = (args.config or ROOT / "config.yaml").expanduser()
@@ -219,7 +295,9 @@ def main(argv=None) -> int:
             notes_dir = (args.vault or destination_folder).expanduser().resolve()
             if args.vault or not configured:
                 if not (notes_dir / ".obsidian").is_dir():
-                    raise ValueError(f"Expected an Obsidian vault at {notes_dir}. Run ink2md setup to choose a destination.")
+                    raise ValueError(
+                        f"Expected an Obsidian vault at {notes_dir}. Run ink2md setup to choose a destination."
+                    )
             if not notes_dir.is_dir():
                 raise ValueError(f"Markdown destination does not exist: {notes_dir}")
             output = notes_dir / "QUADERNO"
@@ -234,7 +312,9 @@ def main(argv=None) -> int:
         if auto and figure_config is not None:
             editor = FigureEditor.from_config(figure_config, config_path.resolve().parent)
         if args.edit_figures and editor is None:
-            raise ValueError("Configure figure editing in ink2md setup or in your YAML file before using --edit-figures.")
+            raise ValueError(
+                "Configure figure editing in ink2md setup or in your YAML file before using --edit-figures."
+            )
         recognizer = AppleVision(helper) if auto and os.access(helper, os.X_OK) else None
         title = " ".join(args.title.split()) if args.title else None
         if args.scan is None:
@@ -243,10 +323,14 @@ def main(argv=None) -> int:
             folder = source_folder if args.scan is True else args.scan.expanduser()
             if not folder.is_dir():
                 raise ValueError(f"PDF folder does not exist: {folder}")
-            sources = sorted(path for path in folder.rglob("*")
-                             if path.suffix.lower() == ".pdf" and not path.is_symlink()
-                             and path.is_file()
-                             and not any(part.startswith(".") for part in path.relative_to(folder).parts))
+            sources = sorted(
+                path
+                for path in folder.rglob("*")
+                if path.suffix.lower() == ".pdf"
+                and not path.is_symlink()
+                and path.is_file()
+                and not any(part.startswith(".") for part in path.relative_to(folder).parts)
+            )
     except conversion_errors as error:
         LOG.error(json.dumps({"event": "conversion_failed", "error": str(error)}))
         return 1
@@ -257,14 +341,27 @@ def main(argv=None) -> int:
             if args.scan is not None and time() - source.stat().st_mtime < 10:
                 LOG.info(json.dumps({"event": "pdf_deferred", "file": source.name}))
                 continue
-            note = convert_update(source, output, provider, dpi, default_state_path(),
-                                  auto=auto, recognizer=recognizer, title=title, notes_dir=notes_dir,
-                                  editor=editor, edited_only=args.edit_figures, reprocess=args.reprocess)
+            note = convert_update(
+                source,
+                output,
+                provider,
+                dpi,
+                default_state_path(),
+                auto=auto,
+                recognizer=recognizer,
+                title=title,
+                notes_dir=notes_dir,
+                editor=editor,
+                edited_only=args.edit_figures,
+                reprocess=args.reprocess,
+            )
             if note:
                 print(note, flush=True)
                 wrote_note = True
         except conversion_errors as error:
-            LOG.error(json.dumps({"event": "conversion_failed", "file": source.name, "error": str(error)}))
+            LOG.error(
+                json.dumps({"event": "conversion_failed", "file": source.name, "error": str(error)})
+            )
             failed = True
     if not wrote_note and not failed:
         print("No new or changed pages processed.")

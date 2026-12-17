@@ -1,21 +1,28 @@
 """Review GitHub metadata only. Never run or display contributor input."""
+
 import json
 import os
-from pathlib import Path
 import re
+from pathlib import Path
 from urllib.request import Request, urlopen
 
 OWNER = 70204774
 ROOT = "https://api.github.com/repos/ink2md/ink2md"
-CLA = ("I agree to the ink2md Contributor License Agreement v1.0 for my contributions "
-       "to this pull request, including proprietary sublicensing.")
+CLA = (
+    "I agree to the ink2md Contributor License Agreement v1.0 for my contributions "
+    "to this pull request, including proprietary sublicensing."
+)
 
 
 def api(path, payload=None):
-    request = Request(ROOT + path, headers={
-        "Authorization": "Bearer " + os.environ["GH_TOKEN"],
-        "Content-Type": "application/json",
-    }, data=json.dumps(payload).encode() if payload else None)
+    request = Request(
+        ROOT + path,
+        headers={
+            "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+            "Content-Type": "application/json",
+        },
+        data=json.dumps(payload).encode() if payload else None,
+    )
     with urlopen(request, timeout=20) as response:
         return json.load(response)
 
@@ -40,7 +47,9 @@ def evaluate(pr, commits, comments, issue):
         authors.add(author["id"])
         for line in commit["commit"]["message"].splitlines():
             if re.match(r"(?i)^\s*co-authored-by\s*:", line):
-                match = re.fullmatch(r"(?i).*<(\d+)\+[^@<> ]+@users\.noreply\.github\.com>\s*", line)
+                match = re.fullmatch(
+                    r"(?i).*<(\d+)\+[^@<> ]+@users\.noreply\.github\.com>\s*", line
+                )
                 if not match:
                     return "Use GitHub ID-based noreply addresses for co-authors."
                 authors.add(int(match[1]))
@@ -52,7 +61,7 @@ def evaluate(pr, commits, comments, issue):
     statements = {(c["user"]["id"], c["body"].strip()) for c in comments if c.get("user")}
     if any((author, CLA) not in statements for author in authors):
         return "Each external contributor must comment the CLA v1.0 statement."
-    approval = f'/approve #{issue["number"]} {pr["head"]["sha"]}'
+    approval = f"/approve #{issue['number']} {pr['head']['sha']}"
     if (OWNER, approval) not in statements:
         return "Awaiting owner approval of this issue and commit."
     return None
@@ -69,15 +78,21 @@ def main():
         raise ValueError("Unexpected commit ID")
 
     def status(state, description):
-        api(f"/statuses/{sha}", {"context": "ink2md/contributions", "state": state,
-                                 "description": description})
+        api(
+            f"/statuses/{sha}",
+            {"context": "ink2md/contributions", "state": state, "description": description},
+        )
 
     status("pending", "Checking the contribution agreement and owner approval.")
     try:
         links = re.findall(r"(?im)^Closes #([1-9][0-9]{0,9})[ \t]*\r?$", pr["body"] or "")
         issue = api(f"/issues/{links[0]}") if len(links) == 1 else None
-        problem = evaluate(pr, list(pages(f"/pulls/{number}/commits")),
-                           list(pages(f"/issues/{number}/comments")), issue)
+        problem = evaluate(
+            pr,
+            list(pages(f"/pulls/{number}/commits")),
+            list(pages(f"/issues/{number}/comments")),
+            issue,
+        )
     except Exception:
         status("error", "Could not verify the contribution. Check the issue and rerun.")
         raise

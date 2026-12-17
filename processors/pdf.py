@@ -58,8 +58,10 @@ def rectangle_marker(stroke):
     edge_tolerance = min(22, max(tolerance, min(box.width, box.height) * 0.12))
     if any(min(x - box.x0, box.x1 - x, y - box.y0, box.y1 - y) > edge_tolerance for x, y in stroke):
         return None
-    if any(not any(corner.distance_to(pymupdf.Point(point)) <= 2 * tolerance for point in stroke)
-           for corner in (box.tl, box.tr, box.bl, box.br)):
+    if any(
+        not any(corner.distance_to(pymupdf.Point(point)) <= 2 * tolerance for point in stroke)
+        for corner in (box.tl, box.tr, box.bl, box.br)
+    ):
         return None
     return box
 
@@ -67,7 +69,8 @@ def rectangle_marker(stroke):
 def joined_markers(strokes):
     """Find borders drawn with up to four strokes whose endpoints meet."""
     remaining = {
-        index: stroke for index, (stroke, _) in enumerate(strokes)
+        index: stroke
+        for index, (stroke, _) in enumerate(strokes)
         if max(pymupdf.Point(stroke[0]).distance_to(pymupdf.Point(point)) for point in stroke) >= 20
     }
     for index in tuple(remaining):
@@ -87,11 +90,13 @@ def joined_markers(strokes):
             end = pymupdf.Point(path[-1])
             matches = [
                 (end.distance_to(pymupdf.Point(candidate[0])), member, candidate)
-                for member, stroke in remaining.items() if member not in used
+                for member, stroke in remaining.items()
+                if member not in used
                 for candidate in (stroke, stroke[::-1])
             ]
-            distance, member, candidate = min(matches, default=(float("inf"), None, None),
-                                               key=lambda match: match[0])
+            distance, member, candidate = min(
+                matches, default=(float("inf"), None, None), key=lambda match: match[0]
+            )
             if distance > 12:
                 break
             used.add(member)
@@ -123,8 +128,9 @@ def marked_regions(page):
     for index, (stroke, width) in enumerate(strokes):
         if index not in markers:
             xs, ys = zip(*stroke)
-            content.append(pymupdf.Rect(min(xs) - width, min(ys) - width,
-                                        max(xs) + width, max(ys) + width))
+            content.append(
+                pymupdf.Rect(min(xs) - width, min(ys) - width, max(xs) + width, max(ys) + width)
+            )
     return boxes, content
 
 
@@ -148,18 +154,31 @@ def figure_parts(page, dpi):
         regions = lower_figure(page)
         if regions:
             paragraph, figure = regions
-            return [(False, render_png(page, dpi, paragraph)), (True, render_png(page, dpi, figure))]
+            return [
+                (False, render_png(page, dpi, paragraph)),
+                (True, render_png(page, dpi, figure)),
+            ]
         return None
     # Nested rectangles belong to the outer figure. Overlapping figures are ambiguous.
     boxes = list({tuple(outer): (outer, inner) for outer, inner in boxes}.values())
-    boxes = [(outer, inner) for outer, inner in boxes
-             if not any(other != outer and outer in other for other, _ in boxes)]
-    if any(first.intersects(second) for index, (first, _) in enumerate(boxes)
-           for second, _ in boxes[index + 1:]):
+    boxes = [
+        (outer, inner)
+        for outer, inner in boxes
+        if not any(other != outer and outer in other for other, _ in boxes)
+    ]
+    if any(
+        first.intersects(second)
+        for index, (first, _) in enumerate(boxes)
+        for second, _ in boxes[index + 1 :]
+    ):
         return None
     marks = [mark for mark in marks if not any(mark in outer for outer, _ in boxes)]
-    if any(mark.intersects(outer) for mark in marks for outer, _ in boxes
-           if mark.width < page.rect.width * 0.9 or mark.height < page.rect.height * 0.9):
+    if any(
+        mark.intersects(outer)
+        for mark in marks
+        for outer, _ in boxes
+        if mark.width < page.rect.width * 0.9 or mark.height < page.rect.height * 0.9
+    ):
         return None
 
     bands = []
@@ -187,8 +206,11 @@ def lower_figure(page):
     if page.rotation or page.first_widget:
         return None
     bounds = page.rect
-    marks = [(kind, pymupdf.Rect(box) & bounds) for kind, box in page.get_bboxlog()
-             if kind != "ignore-text"]
+    marks = [
+        (kind, pymupdf.Rect(box) & bounds)
+        for kind, box in page.get_bboxlog()
+        if kind != "ignore-text"
+    ]
     for annot in page.annots() or ():
         if annot.type[0] == pymupdf.PDF_ANNOT_INK and annot.vertices:
             padding = max(1, (annot.border or {}).get("width") or 1)
@@ -206,18 +228,27 @@ def lower_figure(page):
                     outline |= rect
                 # The display list can include one combined path for all annotation strokes.
                 for index, (kind, rect) in enumerate(marks):
-                    if kind == "stroke-path" and all(abs(a - b) <= padding for a, b in zip(rect, outline)):
+                    if kind == "stroke-path" and all(
+                        abs(a - b) <= padding for a, b in zip(rect, outline)
+                    ):
                         marks.pop(index)
                         break
                 marks.extend(ink_marks)
         else:
             marks.append(("annotation", annot.rect & bounds))
-    marks = [(kind, rect) for kind, rect in marks if not rect.is_empty and not (
-        kind == "stroke-path" and rect.width >= bounds.width * 0.99 and rect.height <= 1
-    )]
-    candidates = [rect for kind, rect in marks
-                  if kind in {"fill-image", "fill-path", "stroke-path", "fill-shade", "ink-figure"}
-                  and rect.width >= 24 and rect.height >= 24]
+    marks = [
+        (kind, rect)
+        for kind, rect in marks
+        if not rect.is_empty
+        and not (kind == "stroke-path" and rect.width >= bounds.width * 0.99 and rect.height <= 1)
+    ]
+    candidates = [
+        rect
+        for kind, rect in marks
+        if kind in {"fill-image", "fill-path", "stroke-path", "fill-shade", "ink-figure"}
+        and rect.width >= 24
+        and rect.height >= 24
+    ]
     if not candidates:
         return None
     figure = pymupdf.Rect()
@@ -246,7 +277,10 @@ def ink_region(page):
     """Return a safe crop and normalized stroke samples for a ruled or blank page."""
     annotations = list(page.annots() or ())
     if (
-        page.rotation or not annotations or page.first_widget or page.get_links()
+        page.rotation
+        or not annotations
+        or page.first_widget
+        or page.get_links()
         or any(annot.type[0] != pymupdf.PDF_ANNOT_INK for annot in annotations)
         or not plain_background(page)
     ):
@@ -264,11 +298,13 @@ def ink_region(page):
         for annot in annotations:
             for stroke in annot.vertices or ():
                 if stroke:
-                    samples = stroke[::max(1, len(stroke) // 16)]
-                    strokes.append(tuple(
-                        ((x - clip.x0) / clip.width, (y - clip.y0) / clip.height)
-                        for x, y in samples
-                    ))
+                    samples = stroke[:: max(1, len(stroke) // 16)]
+                    strokes.append(
+                        tuple(
+                            ((x - clip.x0) / clip.width, (y - clip.y0) / clip.height)
+                            for x, y in samples
+                        )
+                    )
     return clip, strokes
 
 
@@ -282,8 +318,8 @@ def plain_background(page) -> bool:
     # Ruled paper has essentially uniform horizontal rows.
     irregular_pixels = 0
     for offset in range(0, len(samples), width):
-        row = samples[offset:offset + width]
-        center = row[width // 2:width // 2 + 1]
+        row = samples[offset : offset + width]
+        center = row[width // 2 : width // 2 + 1]
         interior = row[3:-3]
         irregular_pixels += len(interior) - interior.count(center)
         if irregular_pixels > 5:

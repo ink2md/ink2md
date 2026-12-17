@@ -1,12 +1,11 @@
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pymupdf
 
 from processors.state import fingerprint
-
 
 PROMPT = (
     "Clean up this notebook figure. Remove paper ruling and use a plain white background. "
@@ -16,8 +15,11 @@ PROMPT = (
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 DEFAULT_BASE_MODEL = "flux2-klein-4b"
 BASE_MODELS = (
-    DEFAULT_BASE_MODEL, "flux2-klein-9b", "flux2-klein-9b-kv",
-    "flux2-klein-base-4b", "flux2-klein-base-9b",
+    DEFAULT_BASE_MODEL,
+    "flux2-klein-9b",
+    "flux2-klein-9b-kv",
+    "flux2-klein-base-4b",
+    "flux2-klein-base-9b",
 )
 
 
@@ -51,39 +53,72 @@ class FigureEditor:
             not isinstance(config.get(key), str) or not config[key].strip()
             for key in ("executable", "model_dir")
         ):
-            raise ValueError("Set figure_edit.executable and figure_edit.model_dir in the configuration.")
-        return cls(directory / Path(config["executable"]).expanduser(),
-                   directory / Path(config["model_dir"]).expanduser(),
-                   config.get("base_model", DEFAULT_BASE_MODEL))
+            raise ValueError(
+                "Set figure_edit.executable and figure_edit.model_dir in the configuration."
+            )
+        return cls(
+            directory / Path(config["executable"]).expanduser(),
+            directory / Path(config["model_dir"]).expanduser(),
+            config.get("base_model", DEFAULT_BASE_MODEL),
+        )
 
     def edit(self, png: bytes) -> bytes:
         image = pymupdf.Pixmap(png)
         scale = min(1, 512 / max(image.width, image.height))
-        width, height = (max(64, round(size * scale / 16) * 16)
-                         for size in (image.width, image.height))
+        width, height = (
+            max(64, round(size * scale / 16) * 16) for size in (image.width, image.height)
+        )
         with TemporaryDirectory(prefix="ink2md-figure-") as directory:
             work = Path(directory)
             source, edited = work / "original.png", work / "edited.png"
             source.write_bytes(png)
-            env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
-                       HF_HUB_DISABLE_TELEMETRY="1", MPLCONFIGDIR=str(work / "matplotlib"))
+            env = dict(
+                os.environ,
+                HF_HUB_OFFLINE="1",
+                TRANSFORMERS_OFFLINE="1",
+                HF_HUB_DISABLE_TELEMETRY="1",
+                MPLCONFIGDIR=str(work / "matplotlib"),
+            )
             base_checkpoint = self.base_model.startswith("flux2-klein-base-")
             command = [
-                str(self.executable), "--model", str(self.model), "--base-model", self.base_model,
-                "--image-paths", str(source), "--prompt", PROMPT,
-                "--width", str(width), "--height", str(height),
-                "--steps", "50" if base_checkpoint else "4", "--seed", "42",
-                "--low-ram", "--no-exif", "--output", str(edited),
+                str(self.executable),
+                "--model",
+                str(self.model),
+                "--base-model",
+                self.base_model,
+                "--image-paths",
+                str(source),
+                "--prompt",
+                PROMPT,
+                "--width",
+                str(width),
+                "--height",
+                str(height),
+                "--steps",
+                "50" if base_checkpoint else "4",
+                "--seed",
+                "42",
+                "--low-ram",
+                "--no-exif",
+                "--output",
+                str(edited),
             ]
             if base_checkpoint:
                 command.extend(["--guidance", "4"])
             try:
-                subprocess.run(command, env=env, check=True, capture_output=True,
-                               timeout=900 if base_checkpoint else 300)
+                subprocess.run(
+                    command,
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                    timeout=900 if base_checkpoint else 300,
+                )
                 data = edited.read_bytes()
                 if not data.startswith(PNG_SIGNATURE):
                     raise ValueError("MFLUX did not produce a PNG.")
                 pymupdf.Pixmap(data)
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-                raise RuntimeError("Local figure editing failed. Check the MFLUX installation and model.") from error
+                raise RuntimeError(
+                    "Local figure editing failed. Check the MFLUX installation and model."
+                ) from error
         return data

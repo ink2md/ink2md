@@ -1,6 +1,6 @@
+import json
 from collections import Counter
 from hashlib import sha256
-import json
 
 
 def fingerprint(value) -> str:
