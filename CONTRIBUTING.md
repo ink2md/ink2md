@@ -4,6 +4,38 @@ For a bug, include the smallest synthetic example that reproduces it. For
 a new workflow, describe the expected note and discuss the scope in an issue
 before making a large change. See [SECURITY.md](SECURITY.md) for private reports.
 
+## External changes
+
+1. Open a project issue and wait for @devadidevmahadev to agree to the scope.
+   Use [private reporting](SECURITY.md) for security issues.
+2. Work on a separate branch in your fork when forking is available. While
+   the repository is private, coordinate access with the owner first.
+3. Open a pull request against `main` with exactly one standalone line like
+   `Closes #123`. Link a real issue in this repository. Use GitHub-linked
+   author emails and ID-based GitHub noreply addresses for co-author trailers.
+4. Each external author, including the PR opener, must comment the exact
+   [CLA acceptance statement](CLA.md#acceptance) from their own account.
+5. Wait for the macOS tests and owner review. Only the owner merges into
+   `main`. These rules govern contributions to the official project. You
+   can modify your own copy under the [license](LICENSE).
+
+## Owner review
+
+Review the linked issue, diff, actual authors and CLA records. After both
+macOS jobs pass, post a separate comment on the PR in the form
+`/approve #123 FULL_COMMIT_SHA`. Replace the number with the linked issue
+and the SHA with the latest 40-character PR head commit ID. This confirms
+the scope and revision. A new head requires fresh approval. Follow GitHub's
+normal review process too if branch protection requires it.
+
+The `ink2md/contributions` status checks the PR opener, linked commit authors,
+recognized co-author trailers, CLA comments and owner sign-off. PR edits,
+new commits and PR comment changes trigger rechecks. A missing, pending or
+failed status means wait. Check the exact PR manually before merging since
+commit statuses can be shared across PRs with the same head. Git metadata
+alone cannot verify authorship or authority. Keep repository write access
+restricted to the owner. Owner-only changes can go directly to main.
+
 ## Local checks
 
 From the repository root on macOS, run the following in a fresh checkout.

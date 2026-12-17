@@ -32,3 +32,20 @@ It supports local Ollama transcription, optional Apple Vision, incremental
 scans, boxed figures and optional FLUX.2 editing. Review extracted text and
 edited drawings. Flattened PDFs can lose pen markers, and changing a model
 or editor does not automatically reprocess unchanged pages.
+
+## Repository protections
+
+Keep owner-only write access. Verify the contribution workflow on a test PR
+with a missing statement, a valid statement, an owner approval and a new
+commit. Test comment deletion. When rulesets are available, configure two
+active rulesets for `main`:
+
+- Block force pushes and deletion with no bypass.
+- Require PRs, one code owner review, dismissal of stale approvals, resolved
+  discussions and passing GitHub Actions checks `macos (3.9)`, `macos (3.12)`
+  and `ink2md/contributions`. Allow only the sole owner to bypass this second
+  ruleset for direct work. Revisit bypass permissions before adding admins.
+
+CODEOWNERS requests review. Until rules are active, the owner must verify
+all checks and withhold merges manually. Keep private fork access disabled
+unless deliberately granting access to a trusted collaborator.

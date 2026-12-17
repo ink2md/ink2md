@@ -316,3 +316,5 @@ rights under the [contributor agreement](CLA.md). See
 Dependencies and models have their own terms. [PyMuPDF](https://pymupdf.readthedocs.io/en/latest/about.html)
 offers AGPL and commercial licensing. The contributor agreement does not
 relicense PyMuPDF or any other third-party software or model.
+
+See the [brand guidelines](BRAND.md) for attribution and unofficial forks.
