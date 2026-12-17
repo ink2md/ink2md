@@ -13,6 +13,8 @@ vision model. No Obsidian plugin is required.
 
 [Try the sample](#try-the-sample) · [Privacy and security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
+[Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Milestones](https://github.com/ink2md/ink2md/milestones)
+
 ## Try the sample
 
 After [installing ink2md](#get-started), run these commands from the checkout.

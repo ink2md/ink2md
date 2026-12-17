@@ -25,6 +25,14 @@ is `0.1.0b1`. The proposed Git tag is `v0.1.0-beta.1`.
 - Obtain explicit approval before changing repository visibility, tagging,
   publishing packages or creating a GitHub release.
 
+## Maintaining the roadmap and changelog
+
+Keep planned work in [ROADMAP.md](ROADMAP.md) and track progress in the
+linked GitHub milestones. Update [CHANGELOG.md](CHANGELOG.md) under
+Unreleased when user-facing changes land. At publication, move shipped items
+under the actual version and release date, leave pending work under Unreleased
+and close the milestone after moving any unfinished issues.
+
 ## Draft release notes
 
 The first beta converts exported handwriting PDFs to Markdown on macOS.
