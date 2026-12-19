@@ -156,7 +156,7 @@ To retry figure detection on an unchanged PDF, run
 the configured destination and preserves existing notes. Add `--output-dir output`
 for a local preview.
 
-Using a reMarkable? See its [PDF export guide](https://support.remarkable.com/articles/Knowledge/Desktop-app).
+Using a reMarkable? See its [PDF export guide](https://support.remarkable.com/s/article/Importing-and-exporting-files).
 
 ### 4. Scan your notebook folder
 
