@@ -1,30 +1,39 @@
 # ink2md
 
-**Turn handwritten notes into searchable Markdown in Obsidian.**
+**Turn your handwritten notes into organised Markdown.**
 
-Export or sync your notebook PDFs to your Mac. ink2md transcribes your
-handwriting locally and saves editable notes directly to your Obsidian vault.
-It extracts boxed sketches and diagrams as images and embeds them alongside
+Sync your notebook PDFs to your Mac. ink2md transcribes your
+handwriting and saves editable notes directly to your Obsidian vault with tags.
+It extracts sketches and diagrams as images and embeds them alongside
 the text they illustrate.
 
-## Watch ink2md in action · 33 seconds
+**And the best part? Nothing leaves the privacy of your computer!**
+
+## Watch ink2md in action
 
 <!-- markdownlint-disable-next-line MD034 -->
 https://github.com/user-attachments/assets/c8677972-51c4-4869-bf2b-5bb756430825
+
+All of this without anything leaving your computer! Your notes remain local and private!
+
+**ink2md** even keeps your handwritten title or intelligently generates one from the text if you don't have one. It
+automatically tags each note with the notebook name and adds topic tags
+based on the content.
+
+In Obsidian, select a notebook tag to see its updates
+together, or a topic tag to find related ideas across notebooks.
+
+[Automatic scans](#5-optional-automatic-scans-on-macos) pick up new and
+changed pages as you sync.
+
+Currently supports Macs with Apple Silicon
+
+**[Get started](#get-started)** · [Try the sample](#try-the-sample) · [Privacy and security](SECURITY.md)
 
 | Before · Handwritten on QUADERNO | After · Editable note in Obsidian |
 | --- | --- |
 | [<img src="examples/quaderno-note.jpg" width="455" alt="QUADERNO page with handwritten text, a waving stick figure and a profile sketch in separate boxes">](examples/quaderno-note.jpg) | [<img src="examples/obsidian-note.png" width="379" alt="The same note in Obsidian with searchable text and both drawings embedded in reading order">](examples/obsidian-note.png) |
 
-ink2md keeps your handwritten title or generates one from the text. It
-automatically tags each note with the notebook name and adds topic tags
-based on the content. In Obsidian, select a notebook tag to see its updates
-together, or a topic tag to find related ideas across notebooks.
-
-[Automatic scans](#5-optional-automatic-scans-on-macos) pick up new and
-changed pages as you sync. No Obsidian plugin is required.
-
-**[Get started](#get-started)** · [Try the sample](#try-the-sample) · [Privacy and security](SECURITY.md)
 
 ## What runs on your Mac
 
