@@ -47,17 +47,35 @@ or editor does not automatically reprocess unchanged pages.
 
 ## Repository protections
 
-Keep owner-only write access. Verify the contribution workflow on a test PR
-with a missing statement, a valid statement, an owner approval and a new
-commit. Test comment deletion. When rulesets are available, configure two
-active rulesets for `main`:
+The JSON files below are templates. Committing them does not enable rules.
+On GitHub Free for organizations, activate them after the repository is
+public. Keep write access limited to the owner.
 
-- Block force pushes and deletion with no bypass.
-- Require PRs, one code owner review, dismissal of stale approvals, resolved
-  discussions and passing GitHub Actions checks `quality`, `macos (3.9)`, `macos (3.12)`,
-  `secrets`, `dependencies` and `ink2md/contributions`. Allow only the sole owner to bypass this second
-  ruleset for direct work. Revisit bypass permissions before adding admins.
+1. In [Settings → Rules → Rulesets](https://github.com/ink2md/ink2md/settings/rules),
+   choose **New ruleset → Import a ruleset**. Import each file separately.
+2. Start with [main-integrity.json](.github/rulesets/main-integrity.json).
+   Confirm the target is exactly `main`, enforcement is active and the bypass
+   list is empty. This blocks deletion, force pushes and merge commits for
+   everyone. Keep squash or rebase merging enabled.
+3. Import [main-review.json](.github/rulesets/main-review.json). Verify that
+   the only bypass is @devadidevmahadev (GitHub user ID 70204774). If the
+   importer omits the bypass, restore it before enabling this rule. Without
+   it, a sole owner cannot approve their own PR. The bypass permits direct
+   pushes and skipping checks, including on external PRs. Use it only for
+   your own reviewed changes.
+4. Save both as active. Confirm both appear under the rules for `main`.
+   Use a test PR from another account to check enforcement before merging
+   outside contributions. Verify missing CLA comments, deleted comments and
+   new commits invalidate approval. Confirm the contribution status is
+   reported by GitHub Actions on the latest PR head.
 
-CODEOWNERS requests review. Until rules are active, the owner must verify
-all checks and withhold merges manually. Keep private fork access disabled
-unless deliberately granting access to a trusted collaborator.
+The review rule requires an up-to-date branch, one code owner approval,
+dismissal of stale approvals and resolved discussions. The required GitHub
+Actions checks are `quality`, `macos (3.9)`, `macos (3.12)`, `secrets`,
+`dependencies` and `ink2md/contributions`. Update the live rules and JSON
+together when job names, ownership or the Python matrix change.
+
+The [contribution workflow](CONTRIBUTING.md#owner-review) uses a separate
+approval comment in addition to GitHub's review. It currently rejects bot
+authors, so Dependabot updates need manual owner review. Never bypass a
+failed check on an external contribution just to clear a pending status.
