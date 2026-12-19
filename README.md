@@ -18,7 +18,7 @@ service. Your own folder and vault sync settings still apply.
 No subscription or recurring cloud AI fees. Your notes are standard Markdown
 files you can edit in any text editor.
 
-**[Get started](#get-started)** · [Try the sample](#try-the-sample) · [Privacy](#privacy) · [Prefer a simpler setup?](#prefer-a-simpler-setup)
+**[Get started](#get-started)** · [Try the sample](#try-the-sample) · [Privacy](#privacy) · [Prefer a simpler setup?](#prefer-a-simpler-setup) · [Join the Mac App Waitlist](https://tally.so/r/YjO7Md)
 
 ## Watch ink2md in action
 
@@ -45,6 +45,8 @@ By default, ink2md saves the original crops. The optional editor can keep
 both versions. Check the results against your PDF, especially labels and arrows.
 
 ## Prefer a simpler setup?
+
+[Join the Mac App Waitlist](https://tally.so/r/YjO7Md)
 
 We’re exploring an optional native macOS app with guided installation,
 automatic model setup and visual settings for choosing your PDF folder and
