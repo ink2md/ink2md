@@ -20,6 +20,10 @@ is `0.1.0b1`. The proposed Git tag is `v0.1.0-beta.1`.
 - Check the README from a fresh checkout. Verify both macOS CI jobs.
 - Run the synthetic sample in a new destination. Verify the two original
   images, the optional edited versions and a second unchanged run.
+- Test automatic scans with temporary source and destination folders in
+  an isolated macOS account. Verify a new PDF is imported at the next
+  interval, unchanged pages are skipped, and scans resume at login.
+  Run `ink2md service stop` and confirm the job stays off.
 - Inspect the wheel contents and metadata. Verify CLI startup, bundled
   resources and tests from outside the checkout.
 - Obtain explicit approval before changing repository visibility, tagging,
@@ -37,7 +41,7 @@ and close the milestone after moving any unfinished issues.
 
 The first beta converts exported handwriting PDFs to Markdown on macOS.
 It supports local Ollama transcription, optional Apple Vision, incremental
-scans, boxed figures and optional FLUX.2 editing. Review extracted text and
+scans, opt-in macOS scheduling, boxed figures and optional FLUX.2 editing. Review extracted text and
 edited drawings. Flattened PDFs can lose pen markers, and changing a model
 or editor does not automatically reprocess unchanged pages.
 

@@ -24,6 +24,11 @@ maintained older release branches.
   preview data. Treat it and any SQLite sidecar files as sensitive. Removing
   a note does not clear the cache. Removing the database loses scan history
   and can cause repeat imports.
+- With automatic scans enabled, a per-user macOS LaunchAgent runs the
+  installed Python CLI at login and on a timer. It uses the latest saved
+  settings, including the figure editor. Stop it with `ink2md service stop`
+  before changing which folders or executables you trust. Stopping leaves
+  existing notes, attachments and cached data intact.
 - Notes include source filenames and page numbers. Synced folders, backup
   software and vault plugins may share these files independently. Review
   generated Markdown and figures before sharing. Logs can include filenames

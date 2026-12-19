@@ -7,6 +7,8 @@ proposed work. Their scope and order can change as we test more notebooks.
 ## Current capabilities
 
 The CLI converts individual PDFs and scans folders for changed pages.
+On macOS, [automatic scans](README.md#5-optional-automatic-scans-on-macos)
+can run at login and at a configurable interval.
 It uses local Ollama inference, optional Apple Vision recognition and optional
 FLUX editing for extracted figures. See the [changelog](CHANGELOG.md) for
 the current feature set and the [sample](README.md#try-the-sample) to try it.
@@ -42,7 +44,9 @@ Make conversions predictable and failures easy to diagnose.
 
 ### [v0.2.0](https://github.com/ink2md/ink2md/milestone/3) — Automatic processing
 
-Process newly synced PDFs on macOS without requiring repeated manual scans.
+Scheduled background scans are available in the unreleased CLI. Remaining
+work includes a foreground watcher, pause and resume controls, notifications
+and verification across login sessions.
 
 - [#6 Add a foreground folder watcher with configurable intervals](https://github.com/ink2md/ink2md/issues/6)
 - [#7 Manage optional macOS background scans and notifications](https://github.com/ink2md/ink2md/issues/7)

@@ -153,6 +153,48 @@ last ten seconds waits for the next scan.
 To scan another folder, use `ink2md scan "/path/to/folder"`. To preview a full
 scan first, use `ink2md scan --output-dir output`.
 
+### 5. Optional automatic scans on macOS
+
+Automatic scans are off by default. Run `ink2md setup` first. To preview
+the whole folder without writing to your vault, run
+`ink2md scan --output-dir output`. The preview has separate scan history.
+**The first live scan can import every previously unseen PDF in the folder
+and its subfolders.**
+
+To scan immediately and then every five minutes while logged in, run:
+
+```sh
+ink2md service start
+```
+
+You can close Terminal. macOS runs one scan at a time and starts the job
+again at login. Each run reads the latest saved settings. If FLUX is
+configured, automatic scans save both the original and edited figures.
+For edited figures only, use a manual `ink2md scan --edit-figures` instead.
+
+| Task | Command |
+| --- | --- |
+| Check the job and its last exit code | `ink2md service status` |
+| Turn off scans and remove the login job | `ink2md service stop` |
+| Start with a one-minute interval | `ink2md service start --interval 60` |
+
+The interval is in seconds, from 30 to 86400. To change it, stop the job
+before starting it again. Wait until the current scan finishes first because
+stopping can interrupt a conversion. Stop the job before moving, reinstalling
+or uninstalling ink2md. The per-user job is stored in
+`~/Library/LaunchAgents/org.ink2md.scan.plist`.
+
+#### Troubleshooting automatic scans
+
+- **Enabled, state = not running** is normal between scans. A last exit code
+  of zero means the last scan succeeded, even if it found no new pages.
+- **Missing recent pages** can mean the PDF is still syncing. Allow another
+  interval after the file stops changing.
+- **Nonzero exit code** means the scan failed. Check folder access in macOS
+  and run `ink2md scan --output-dir output` to diagnose conversion problems
+  without importing notes into your vault. Check the saved destination
+  separately because the preview bypasses it.
+
 ## Include drawings and diagrams
 
 Draw **one closed rectangle per figure** you want to embed. Use one

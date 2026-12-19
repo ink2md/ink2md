@@ -18,6 +18,8 @@ The first beta is in preparation. No version has been published yet.
 
 ### Setup and privacy
 
+- Opt in to automatic macOS scans with `ink2md service start`. Check the
+  last run with `ink2md service status` and remove the job with `ink2md service stop`.
 - Save source and destination folders, local model and optional figure editor
   settings with `ink2md setup`. Start Ollama on demand.
 - Preserve source PDFs and existing notes. Cache transcriptions and edited
@@ -27,6 +29,6 @@ The first beta is in preparation. No version has been published yet.
 
 - Flattened exports can lose rectangle markers. Check the original PDF when
   handwriting is unclear or when an edited diagram contains important labels.
-- Scans are manual. A recently modified PDF may be deferred until the next scan.
+- A recently modified PDF may be deferred until the next scan.
 
 See the [roadmap](ROADMAP.md) for proposed changes.

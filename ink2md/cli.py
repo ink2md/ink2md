@@ -15,6 +15,7 @@ from time import time
 import pymupdf
 import yaml
 
+from ink2md.service import service
 from ink2md.settings import app_directory, load_settings, setup
 from processors.figure_edit import FigureEditor
 from processors.handwriting import Ollama
@@ -220,13 +221,15 @@ def convert_update(
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["service"]:
+        return service(argv[1:])
     if argv[:1] == ["setup"]:
         return setup(argv[1:])
     if argv[:1] == ["scan"]:
         argv[0] = "--scan"
     parser = argparse.ArgumentParser(
         description="Convert QUADERNO PDFs to Obsidian Markdown.",
-        epilog="Use 'ink2md setup' to choose folders and 'ink2md scan' to process synced PDFs.",
+        epilog="Use 'ink2md setup' to choose folders and 'ink2md service start' for automatic scans. Run 'ink2md scan' for one pass.",
     )
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("pdf", type=Path, nargs="?")
@@ -258,6 +261,7 @@ def main(argv=None) -> int:
     destination.add_argument(
         "--vault", type=Path, help="Obsidian vault directory (default: Zettelkasten)"
     )
+    parser.add_argument("--scheduled", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.scan is not None and args.reprocess:
         parser.error("--reprocess requires a single PDF")
@@ -274,6 +278,8 @@ def main(argv=None) -> int:
     )
     try:
         source_folder, destination_folder, configured, saved_model, saved_figure = load_settings()
+        if args.scheduled and not configured:
+            raise ValueError("Automatic scans require saved settings. Run ink2md setup.")
         config_path = (args.config or ROOT / "config.yaml").expanduser()
         config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
         if not isinstance(config, dict) or config.get("provider") != "ollama":
