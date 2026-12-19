@@ -44,7 +44,7 @@ Make conversions predictable and failures easy to diagnose.
 
 ### [v0.2.0](https://github.com/ink2md/ink2md/milestone/3) — Automatic processing
 
-Scheduled background scans are available in the unreleased CLI. Remaining
+Scheduled background scans are available in the beta CLI. Remaining
 work includes a foreground watcher, pause and resume controls, notifications
 and verification across login sessions.
 

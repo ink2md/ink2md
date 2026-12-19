@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-The first beta is in preparation. No version has been published yet.
+## [v0.1.0-beta.1](https://github.com/ink2md/ink2md/releases/tag/v0.1.0-beta.1) — 2026-12-19
 
 ### Requirements
 
