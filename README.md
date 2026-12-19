@@ -60,7 +60,7 @@ are downloaded, both transcription and figure editing run locally.
 
 ### 1. Install the CLI and the transcription model
 
-Use Python 3.9 or later and install [Ollama](https://ollama.com/). Open Ollama
+Use Python 3.12 or later and install [Ollama](https://ollama.com/). Open Ollama
 for the initial model download below. After that, ink2md can start the server
 directly. If you have Homebrew, install pipx and make
 its commands available in Terminal:
@@ -79,6 +79,10 @@ pipx install .
 ink2md --help
 ollama pull qwen3-vl:8b-instruct
 ```
+
+If pipx selects an older Python, install with `pipx install --python python3.12 .`
+using an installed Python 3.12 interpreter. The CLI is tested on macOS with
+Python 3.12 through 3.15. Keep the optional MFLUX environment on Python 3.12.
 
 If Terminal says `ink2md: command not found`, try `~/.local/bin/ink2md --help`.
 If that works, run `export PATH="$HOME/.local/bin:$PATH"` to make the shorter

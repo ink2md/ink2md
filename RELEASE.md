@@ -17,7 +17,7 @@ is `0.1.0b1`. The proposed Git tag is `v0.1.0-beta.1`.
   artifacts separately. Ignore rules only affect untracked files.
 - Confirm the maintainer's security contact and enable private vulnerability
   reporting when available.
-- Check the README from a fresh checkout. Verify both macOS CI jobs.
+- Check the README from a fresh checkout. Verify all four macOS CI jobs.
 - Run the synthetic sample in a new destination. Verify the two original
   images, the optional edited versions and a second unchanged run.
 - Test automatic scans with temporary source and destination folders in
@@ -71,7 +71,8 @@ public. Keep write access limited to the owner.
 
 The review rule requires an up-to-date branch, one code owner approval,
 dismissal of stale approvals and resolved discussions. The required GitHub
-Actions checks are `quality`, `macos (3.9)`, `macos (3.12)`, `secrets`,
+Actions checks are `quality`, `macos (3.12)`, `macos (3.13)`,
+`macos (3.14)`, `macos (3.15)`, `secrets`,
 `dependencies` and `ink2md/contributions`. Update the live rules and JSON
 together when job names, ownership or the Python matrix change.
 

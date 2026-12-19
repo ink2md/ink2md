@@ -21,8 +21,8 @@ before making a large change. See [SECURITY.md](SECURITY.md) for private reports
 
 ## Owner review
 
-Review the linked issue, diff, actual authors and CLA records. After the quality check and both
-macOS jobs pass, post a separate comment on the PR in the form
+Review the linked issue, diff, actual authors and CLA records. After the quality, security
+and all four macOS jobs pass, post a separate comment on the PR in the form
 `/approve #123 FULL_COMMIT_SHA`. Replace the number with the linked issue
 and the SHA with the latest 40-character PR head commit ID. This confirms
 the scope and revision. A new head requires fresh approval. Follow GitHub's
@@ -65,7 +65,7 @@ For a fork, install hooks locally or enable Actions there for pre-PR checks.
 From the repository root on macOS, run the following in a fresh checkout.
 
 ```sh
-./install.sh
+PYTHON=python3.12 ./install.sh
 .venv/bin/python -m unittest discover -s tests -v
 .venv/bin/python examples/sample.py
 ```

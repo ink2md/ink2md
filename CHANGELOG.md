@@ -4,6 +4,11 @@
 
 The first beta is in preparation. No version has been published yet.
 
+### Requirements
+
+- The CLI now requires Python 3.12 or later, PyMuPDF 1.28.2 or later within
+  the 1.x series, and PyYAML 6.0.4 or later within the 6.x series.
+
 ### Conversion
 
 - Convert a single notebook PDF or scan a folder recursively. Skip unchanged
