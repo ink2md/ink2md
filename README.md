@@ -1,31 +1,30 @@
 # ink2md
 
-**From handwritten page to searchable note in Obsidian.**
-ink2md converts notebook PDFs into editable Markdown on your Mac and saves
-the notes and drawings directly to your Obsidian vault.
+**Turn handwritten notes into searchable Markdown in Obsidian.**
+
+Export or sync your notebook PDFs to your Mac. ink2md transcribes your
+handwriting locally and saves editable notes directly to your Obsidian vault.
+It extracts boxed sketches and diagrams as images and embeds them alongside
+the text they illustrate.
+
+## Watch ink2md in action · 33 seconds
+
+<!-- markdownlint-disable-next-line MD034 -->
+https://github.com/user-attachments/assets/c8677972-51c4-4869-bf2b-5bb756430825
 
 | Before · Handwritten on QUADERNO | After · Editable note in Obsidian |
 | --- | --- |
 | [<img src="examples/quaderno-note.jpg" width="455" alt="QUADERNO page with handwritten text, a waving stick figure and a profile sketch in separate boxes">](examples/quaderno-note.jpg) | [<img src="examples/obsidian-note.png" width="379" alt="The same note in Obsidian with searchable text and both drawings embedded in reading order">](examples/obsidian-note.png) |
 
-Draw a box around each sketch you want to keep. Here, ink2md placed the
-waving figure and the portrait under their original captions and used
-[FLUX](#optional-local-figure-editing) to remove the paper lines.
-You can also keep the original crops.
+ink2md keeps your handwritten title or generates one from the text. It
+automatically tags each note with the notebook name and adds topic tags
+based on the content. In Obsidian, select a notebook tag to see its updates
+together, or a topic tag to find related ideas across notebooks.
 
-Export or sync a PDF from your e-paper notebook to a
-folder on your Mac. Choose your Obsidian vault or another Markdown folder
-as the destination. [Automatic scans](#5-optional-automatic-scans-on-macos)
-can pick up new and changed pages without an Obsidian plugin.
+[Automatic scans](#5-optional-automatic-scans-on-macos) pick up new and
+changed pages as you sync. No Obsidian plugin is required.
 
-**Beta for macOS.** Start with a preview and compare the result with your PDF.
-Figure editing is experimental and requires Apple Silicon. The core workflow
-needs Python, Ollama and enough memory and disk space for your chosen local
-vision model.
-
-[Get started](#get-started) · [Try the sample](#try-the-sample) · [Privacy and security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
-
-[Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Milestones](https://github.com/ink2md/ink2md/milestones)
+**[Get started](#get-started)** · [Try the sample](#try-the-sample) · [Privacy and security](SECURITY.md)
 
 ## What runs on your Mac
 
@@ -37,15 +36,15 @@ vision model.
 | **Apple Vision** (optional) | Can read handwriting on suitable pages first. Qwen then formats that text and ink2md checks that the original words survived formatting. |
 | **MFLUX + FLUX.2 Klein** (optional) | MFLUX runs a separate image-editing model. It takes a cropped figure and returns an edited PNG, for example with cleaner lines and a plain background. |
 
-You only need Ollama and its transcription model to get started. MFLUX is
-for people who want an edited version of their drawings. Once the model files
-are downloaded, both transcription and figure editing run locally.
+Once you download the models, transcription and optional figure editing
+run locally. The example above uses [FLUX](#optional-local-figure-editing)
+to remove the paper lines from both sketches.
 
 ## Get started
 
 ### 1. Install the CLI and the transcription model
 
-Use Python 3.12 or later and install [Ollama](https://ollama.com/). Open Ollama
+**macOS beta.** Use Python 3.12 or later and install [Ollama](https://ollama.com/). Open Ollama
 for the initial model download below. After that, ink2md can start the server
 directly. If you have Homebrew, install pipx and make
 its commands available in Terminal:
@@ -237,7 +236,7 @@ figures.
 
 ## Optional local figure editing
 
-MFLUX runs FLUX.2 Klein on Apple Silicon. Give it a cropped figure and it
+Figure editing is experimental and requires Apple Silicon. MFLUX runs FLUX.2 Klein locally. Give it a cropped figure and it
 can remove paper ruling, straighten lines, or redraw the figure on a white
 background. It can also change colors or drawing details. Compare the edited
 image with the original when labels, arrows, or colors carry meaning.
@@ -357,6 +356,8 @@ previews. Your vault or PDF sync service may copy files to other devices.
 Read [Security and privacy](SECURITY.md) before processing sensitive notes.
 
 ## Development
+
+[Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Milestones](https://github.com/ink2md/ink2md/milestones)
 
 ```sh
 ./install.sh
