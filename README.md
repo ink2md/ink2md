@@ -23,36 +23,9 @@ Figure editing is experimental and requires Apple Silicon. The core workflow
 needs Python, Ollama and enough memory and disk space for your chosen local
 vision model.
 
-[Try the sample](#try-the-sample) · [Privacy and security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[Get started](#get-started) · [Try the sample](#try-the-sample) · [Privacy and security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Milestones](https://github.com/ink2md/ink2md/milestones)
-
-## Try the sample
-
-After [installing ink2md](#get-started), run these commands from the checkout.
-The script creates a synthetic PDF with two boxed drawings and refuses to
-overwrite an existing sample. The preview stays outside your vault.
-
-```sh
-"$(pipx environment --value PIPX_LOCAL_VENVS)/ink2md/bin/python" examples/sample.py
-ink2md "output/Field notes.pdf" --output-dir output/sample-preview
-```
-
-If you installed with `./install.sh`, run the script with
-`.venv/bin/python` and use `.venv/bin/ink2md` for the preview.
-Open the Markdown in `output/sample-preview/Notes/`. Check that the steep
-roof appears first and the shallow roof second. See the [sample PDF
-rendering](examples/sample.png) and the [figure comparison](#optional-local-figure-editing).
-
-### Example result
-
-The local Qwen run produced the following page text. This excerpt shows
-the two original crops side by side for comparison. Configuring FLUX
-also adds an edited copy after each original by default.
-
-| Synthetic input | Rendered note excerpt |
-| --- | --- |
-| <img src="examples/sample.png" width="440" alt="Field notes PDF with two boxed roofs"> | **Page 1** <br> Compare the two roof shapes. <br> <img src="examples/crop.png" width="136" alt="Steep roof"> <img src="examples/shallow.png" width="136" alt="Shallow roof"> |
 
 ## What runs on your Mac
 
@@ -99,6 +72,33 @@ Python 3.12 through 3.15. Keep the optional MFLUX environment on Python 3.12.
 If Terminal says `ink2md: command not found`, try `~/.local/bin/ink2md --help`.
 If that works, run `export PATH="$HOME/.local/bin:$PATH"` to make the shorter
 command available in the current window.
+
+### Try the sample
+
+Run these commands from the project directory before choosing a vault.
+The script creates a synthetic PDF with two boxed drawings and refuses to
+overwrite an existing sample. The preview stays outside your vault.
+
+```sh
+"$(pipx environment --value PIPX_LOCAL_VENVS)/ink2md/bin/python" examples/sample.py
+ink2md "output/Field notes.pdf" --output-dir output/sample-preview
+```
+
+If you installed with `./install.sh`, run the script with
+`.venv/bin/python` and use `.venv/bin/ink2md` for the preview.
+Open the Markdown in `output/sample-preview/Notes/`. Check that the steep
+roof appears first and the shallow roof second. See the [sample PDF
+rendering](examples/sample.png) and the [figure comparison](#optional-local-figure-editing).
+
+#### Example result
+
+The local Qwen run produced the following page text. This excerpt shows
+the two original crops side by side for comparison. Configuring FLUX
+also adds an edited copy after each original by default.
+
+| Synthetic input | Rendered note excerpt |
+| --- | --- |
+| <img src="examples/sample.png" width="440" alt="Field notes PDF with two boxed roofs"> | **Page 1** <br> Compare the two roof shapes. <br> <img src="examples/crop.png" width="136" alt="Steep roof"> <img src="examples/shallow.png" width="136" alt="Shallow roof"> |
 
 ### 2. Choose your folders and models
 
