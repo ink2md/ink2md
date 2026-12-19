@@ -1,15 +1,22 @@
 # Contributing to ink2md
 
-For a bug, include the smallest synthetic example that reproduces it. For
-a new workflow, describe the expected note and discuss the scope in an issue
-before making a large change. See [SECURITY.md](SECURITY.md) for private reports.
+## Share feedback
+
+You can help without writing code. [Choose an issue template](https://github.com/ink2md/ink2md/issues/new/choose)
+to report a bug, request a feature or suggest a device compatibility improvement.
+For workflow ideas, tell us how you write, export and organise your notes
+and where you get stuck. Discuss larger changes in an issue before coding.
+
+Issues are public. Use the [synthetic sample](README.md#try-the-sample) or
+invented content. Remove personal paths and never upload real notebooks,
+cache files or credentials. Follow [the private reporting instructions](SECURITY.md#reporting-a-vulnerability)
+for security concerns.
 
 ## External changes
 
 1. Open a project issue and wait for @devadidevmahadev to agree to the scope.
    Use [private reporting](SECURITY.md) for security issues.
-2. Work on a separate branch in your fork when forking is available. While
-   the repository is private, coordinate access with the owner first.
+2. Work on a separate branch in your fork.
 3. Open a pull request against `main` with exactly one standalone line like
    `Closes #123`. Link a real issue in this repository. Use GitHub-linked
    author emails and ID-based GitHub noreply addresses for co-author trailers.
@@ -17,7 +24,7 @@ before making a large change. See [SECURITY.md](SECURITY.md) for private reports
    [CLA acceptance statement](CLA.md#acceptance) from their own account.
 5. Wait for the macOS tests and owner review. Only the owner merges into
    `main`. These rules govern contributions to the official project. You
-   can modify your own copy under the [license](LICENSE).
+   can modify your own copy under the [licence](LICENSE).
 
 ## Owner review
 
@@ -29,7 +36,7 @@ the scope and revision. A new head requires fresh approval. Follow GitHub's
 normal review process too if branch protection requires it.
 
 The `ink2md/contributions` status checks the PR opener, linked commit authors,
-recognized co-author trailers, CLA comments and owner sign-off. PR edits,
+recognised co-author trailers, CLA comments and owner sign-off. PR edits,
 new commits and PR comment changes trigger rechecks. A missing, pending or
 failed status means wait. Check the exact PR manually before merging since
 commit statuses can be shared across PRs with the same head. Git metadata
@@ -81,7 +88,7 @@ paths, run commands or configure services. Keep page contents out of logs.
 
 ## Pull requests
 
-Include the issue or use case, any change to CLI behavior, tests run and
+Include the issue or use case, any change to CLI behaviour, tests run and
 known limitations. Add a regression test for fixes. Preserve existing notes
 and PDFs. Inspect the staged diff for private files, absolute paths and model
 weights. Only include examples you have permission to share.

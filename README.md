@@ -1,50 +1,66 @@
 # ink2md
 
-**Turn your handwritten notes into organised Markdown.**
+**You do the thinking. Let ink2md do the rest.**
 
-Sync your notebook PDFs to your Mac. ink2md turns your handwriting into
-searchable, editable Markdown and saves it directly to your Obsidian vault.
-It embeds boxed sketches and diagrams alongside the text they illustrate.
+Turn handwritten notes into organised, searchable Markdown. Automatically
+generate titles and tags, preserve your sketches and bring everything into
+your Obsidian vault.
 
-**Your notes are processed locally.** Transcription and optional figure
-editing run on your Mac without sending your notes to a cloud AI service.
-Your own folder and vault sync settings still apply.
+Built for people who love writing by hand but want the benefits of a digital
+knowledge system.
+
+**Free and [open source](LICENSE) · macOS beta for Apple silicon**
+
+**Processed on your Mac.** With local models, ink2md
+transcribes pages and can clean up sketches without sending them to a cloud AI
+service. Your own folder and vault sync settings still apply.
+
+No subscription or recurring cloud AI fees. Your notes are standard Markdown
+files you can edit in any text editor.
+
+**[Get started](#get-started)** · [Try the sample](#try-the-sample) · [Privacy](#privacy) · [Prefer a simpler setup?](#prefer-a-simpler-setup)
 
 ## Watch ink2md in action
 
 <!-- markdownlint-disable-next-line MD034 -->
 https://github.com/user-attachments/assets/c8677972-51c4-4869-bf2b-5bb756430825
 
-ink2md keeps your handwritten title or suggests one from the text. It tags
-each note with the notebook name and adds topic tags so you can find
-related ideas across notebooks.
+## From notebook to vault
 
-[Automatic scans](#5-optional-automatic-scans-on-macos) pick up new and
-changed pages as you sync.
-
-**Beta for Macs with Apple silicon.**
-
-**[Get started](#get-started)** · [Try the sample](#try-the-sample) · [Privacy and security](SECURITY.md)
+1. **Write as usual.** Export or sync a PDF to a folder on your Mac. Draw a
+   box around each sketch you want to keep. Optional [automatic scans](#5-optional-automatic-scans-on-macos)
+   pick up new and changed pages.
+2. **Find related ideas.** ink2md uses your handwritten title or suggests one.
+   It adds notebook and topic tags so you can find related notes across notebooks.
+3. **Keep your files.** Choose an Obsidian vault or any Markdown folder.
+   You own the files and can open the Markdown and PNGs in other apps.
+   Your original PDFs and existing notes stay intact.
 
 | Before · Handwritten on QUADERNO | After · Editable note in Obsidian |
 | --- | --- |
 | [<img src="examples/quaderno-note.jpg" width="455" alt="QUADERNO page with handwritten text, a waving stick figure and a profile sketch in separate boxes">](examples/quaderno-note.jpg) | [<img src="examples/obsidian-note.png" width="379" alt="The same note in Obsidian with searchable text and both drawings embedded in reading order">](examples/obsidian-note.png) |
 
-## What runs on your Mac
+The example shows two sketches cleaned up with [local FLUX](#optional-local-figure-editing).
+By default, ink2md saves the original crops. The optional editor can keep
+both versions. Check the results against your PDF, especially labels and arrows.
 
-| Component | What it does |
-| --- | --- |
-| **ink2md** | Finds new and changed PDF pages, turns them into images, and writes Markdown notes and figure attachments. |
-| **Ollama** | Runs the local model that ink2md calls for transcription. ink2md starts the server in the background when a page needs inference and reuses it on later runs. |
-| **Qwen3-VL** | The default model running in Ollama. It reads the page image and returns Markdown, a short title, topical tags, and a date if one is written. |
-| **Apple Vision** (optional) | Can read handwriting on suitable pages first. Qwen then formats that text and ink2md checks that the original words survived formatting. |
-| **MFLUX + FLUX.2 Klein** (optional) | MFLUX runs a separate image-editing model. It takes a cropped figure and returns an edited PNG, for example with cleaner lines and a plain background. |
+## Prefer a simpler setup?
 
-Once you download the models, transcription and optional figure editing
-run locally. The example above uses [FLUX](#optional-local-figure-editing)
-to remove the paper lines from both sketches.
+We’re exploring an optional native macOS app with guided installation,
+automatic model setup and visual settings for choosing your PDF folder and
+vault. A menu bar interface would show processing status. We’re also considering
+automatic updates and built-in diagnostics.
+
+The plan is a one-time purchase with no subscription. The existing open-source
+version and all its current features will remain freely available.
+
+<!-- TODO: Add a “Join the early access waitlist” link here once the form is live and verified. -->
 
 ## Get started
+
+The current beta runs in Terminal. Install it below, then try the sample
+before connecting a vault. Model downloads need internet access. Even
+previews store transcriptions locally. [Check what gets saved](SECURITY.md#local-data).
 
 ### 1. Install the CLI and the transcription model
 
@@ -216,6 +232,16 @@ or uninstalling ink2md. The per-user job is stored in
   without importing notes into your vault. Check the saved destination
   separately because the preview bypasses it.
 
+## What runs on your Mac
+
+| Component | What it does |
+| --- | --- |
+| **ink2md** | Finds new and changed PDF pages, turns them into images, and writes Markdown notes and figure attachments. |
+| **Ollama** | Runs the local model that ink2md calls for transcription. ink2md starts the server in the background when a page needs inference and reuses it on later runs. |
+| **Qwen3-VL** | The default model running in Ollama. It reads the page image and returns Markdown, a short title, topical tags, and a date if one is written. |
+| **Apple Vision** (optional) | Can read handwriting on suitable pages first. Qwen then formats that text and ink2md checks that the original words survived formatting. |
+| **MFLUX + FLUX.2 Klein** (optional) | MFLUX runs a separate image-editing model. It takes a cropped figure and returns an edited PNG, for example with cleaner lines and a plain background. |
+
 ## Include drawings and diagrams
 
 Draw **one closed rectangle per figure** you want to embed. Use one
@@ -240,10 +266,10 @@ figures.
 
 ## Optional local figure editing
 
-Figure editing is experimental and requires Apple Silicon. MFLUX runs FLUX.2 Klein locally. Give it a cropped figure and it
+Figure editing is experimental and requires Apple silicon. MFLUX runs FLUX.2 Klein locally. Give it a cropped figure and it
 can remove paper ruling, straighten lines, or redraw the figure on a white
-background. It can also change colors or drawing details. Compare the edited
-image with the original when labels, arrows, or colors carry meaning.
+background. It can also change colours or drawing details. Compare the edited
+image with the original when labels, arrows, or colours carry meaning.
 
 | Original crop | Edited with local FLUX |
 | --- | --- |
@@ -341,8 +367,8 @@ transcriptions and figure edits.
 - **History.** The local database at
   `~/Library/Application Support/ink2md/ink2md.sqlite3` stores page fingerprints,
   transcriptions, and edited figures so repeat conversions can skip work.
-- **Transcription.** Pages render in color at 250 DPI by default. Apple Vision
-  can handle eligible single-color pen strokes. Qwen reads page images when
+- **Transcription.** Pages render in colour at 250 DPI by default. Apple Vision
+  can handle eligible single-colour pen strokes. Qwen reads page images when
   Apple Vision is unsuitable or unavailable. The prompt asks Qwen to preserve
   the original language and mark illegible writing as `[unclear]`. Review
   uncertain text against the PDF.
@@ -359,6 +385,20 @@ The local cache contains transcriptions and edited figures even for
 previews. Your vault or PDF sync service may copy files to other devices.
 Read [Security and privacy](SECURITY.md) before processing sensitive notes.
 
+## Community and feedback
+
+[Report a bug](https://github.com/ink2md/ink2md/issues/new?template=bug.md),
+[request a feature](https://github.com/ink2md/ink2md/issues/new?template=feature.md)
+or [suggest a device compatibility improvement](https://github.com/ink2md/ink2md/issues/new?template=device.md).
+We’d love to hear how you write by hand, export your pages and find ideas later.
+Share your workflow in a feature request using invented examples.
+
+Issues are public. Keep personal notes and paths out of reports and
+[report security concerns privately](SECURITY.md#reporting-a-vulnerability).
+If ink2md helps you, star the repository on GitHub.
+
+See [what works today and what we’re exploring](ROADMAP.md#at-a-glance).
+
 ## Development
 
 [Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Milestones](https://github.com/ink2md/ink2md/milestones)
@@ -368,13 +408,13 @@ Read [Security and privacy](SECURITY.md) before processing sensitive notes.
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-## License
+## Licence
 
-The community edition is licensed under the [GNU Affero General Public
+ink2md is licensed under the [GNU Affero General Public
 License version 3 only](LICENSE) (AGPL-3.0-only). It comes without warranty.
-Commercial use is permitted under the license. The project owner may also
+Commercial use is permitted under the licence. The project owner may also
 offer separate proprietary editions where they hold the necessary rights.
-Existing community releases remain available under their original terms.
+Existing releases remain available under their original terms.
 
 External contributors retain copyright and grant additional licensing
 rights under the [contributor agreement](CLA.md). See
