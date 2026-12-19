@@ -1,15 +1,27 @@
 # ink2md
 
-ink2md is a macOS command-line tool that turns handwritten notebook PDFs into
-Markdown notes you can open in Obsidian. I use a QUADERNO, but you can use your
-own distraction-free e-paper notebook if it exports a PDF that shows your
-handwriting. Export or sync the PDF to a folder on your Mac and point ink2md
-at that folder. [reMarkable PDF export guide](https://support.remarkable.com/articles/Knowledge/Desktop-app)
+**From handwritten page to searchable note in Obsidian.**
+ink2md converts notebook PDFs into editable Markdown on your Mac and saves
+the notes and drawings directly to your Obsidian vault.
+
+| Before · Handwritten on QUADERNO | After · Editable note in Obsidian |
+| --- | --- |
+| [<img src="examples/quaderno-note.jpg" width="455" alt="QUADERNO page with handwritten text, a waving stick figure and a profile sketch in separate boxes">](examples/quaderno-note.jpg) | [<img src="examples/obsidian-note.png" width="379" alt="The same note in Obsidian with searchable text and both drawings embedded in reading order">](examples/obsidian-note.png) |
+
+Draw a box around each sketch you want to keep. Here, ink2md placed the
+waving figure and the portrait under their original captions and used
+[FLUX](#optional-local-figure-editing) to remove the paper lines.
+You can also keep the original crops.
+
+Export or sync a PDF from your e-paper notebook to a
+folder on your Mac. Choose your Obsidian vault or another Markdown folder
+as the destination. [Automatic scans](#5-optional-automatic-scans-on-macos)
+can pick up new and changed pages without an Obsidian plugin.
 
 **Beta for macOS.** Start with a preview and compare the result with your PDF.
 Figure editing is experimental and requires Apple Silicon. The core workflow
 needs Python, Ollama and enough memory and disk space for your chosen local
-vision model. No Obsidian plugin is required.
+vision model.
 
 [Try the sample](#try-the-sample) · [Privacy and security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
@@ -140,6 +152,8 @@ To retry figure detection on an unchanged PDF, run
 `ink2md "/path/to/notebook.pdf" --reprocess`. This rebuilds every page in
 the configured destination and preserves existing notes. Add `--output-dir output`
 for a local preview.
+
+Using a reMarkable? See its [PDF export guide](https://support.remarkable.com/articles/Knowledge/Desktop-app).
 
 ### 4. Scan your notebook folder
 
